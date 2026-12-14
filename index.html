@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F3P Model Uçak · Havacılık Kulübü</title>
+<link rel="preload" href="media/afis.jpg" as="image">
+<style>
+:root{--navy:#0f2a5c;--navy2:#1d3f7a;--ink:#14213d;--red:#d62828;--ice:#eef3fa}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#000;overflow:hidden;cursor:none}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;overflow:hidden;background:#000;font-family:'Segoe UI',system-ui,sans-serif;transform:translate(-50%,-50%)}
+.view{position:absolute;inset:0;visibility:hidden}
+.view.on{visibility:visible}
+
+/* Video */
+#vid{width:100%;height:100%;object-fit:cover;background:#000;display:block}
+
+/* Saat ve YKS */
+#clock{background:radial-gradient(120% 90% at 15% 5%,#fff 0,#eaf1fa 50%,#d9e4f2 100%);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.brand{position:absolute;left:110px;top:96px;color:var(--navy)}
+.brand::before{content:"";display:block;width:64px;height:6px;border-radius:3px;background:var(--red);margin-bottom:22px}
+.brand b{display:block;font:800 72px/1 'Segoe UI',system-ui,sans-serif;letter-spacing:-1px}
+.brand span{display:block;font:600 34px/1.3 'Segoe UI',system-ui,sans-serif;margin-top:8px}
+.brand small{display:block;font:600 24px/1.3 'Segoe UI',system-ui,sans-serif;color:var(--navy2);opacity:.8}
+.flip{display:flex;align-items:center;gap:22px;margin-top:-40px}
+.fd{position:relative;width:250px;height:340px;border-radius:22px;background:linear-gradient(180deg,var(--navy2) 0 49.6%,var(--navy) 50% 100%);color:#fff;font:800 280px/340px 'Segoe UI',system-ui,sans-serif;text-align:center;box-shadow:0 24px 50px -18px rgba(15,42,92,.55);overflow:hidden;perspective:800px}
+.fd::after{content:"";position:absolute;left:0;right:0;top:50%;height:3px;background:rgba(0,0,0,.28)}
+.fd.tick{animation:flip .7s cubic-bezier(.2,.8,.2,1) both}
+.colon{font:800 220px/340px 'Segoe UI',system-ui,sans-serif;color:var(--red);animation:blink 2s steps(1) infinite}
+.ycount{margin-top:64px;font:800 112px/1 'Segoe UI',system-ui,sans-serif;color:var(--red);white-space:nowrap;letter-spacing:-1px}
+.cdate{margin-top:30px;font:600 46px/1 'Segoe UI',system-ui,sans-serif;color:var(--ink);white-space:nowrap}
+.wave{position:absolute;left:0;bottom:0;width:100%;height:190px}
+.wave path{fill:none;stroke-linecap:round}
+@keyframes flip{from{transform:rotateX(-90deg);opacity:.2}to{transform:none;opacity:1}}
+@keyframes blink{50%{opacity:.25}}
+
+/* Giriş hareketleri (her gösterimde yeniden başlar) */
+#clock.live .brand{animation:inL .9s cubic-bezier(.2,.8,.2,1) .25s both}
+#clock.live .fd{animation:flip .8s cubic-bezier(.2,.8,.2,1) both}
+#clock.live .fd:nth-child(1){animation-delay:.30s}
+#clock.live .fd:nth-child(2){animation-delay:.40s}
+#clock.live .fd:nth-child(4){animation-delay:.50s}
+#clock.live .fd:nth-child(5){animation-delay:.60s}
+#clock.live .ycount{animation:up .9s cubic-bezier(.2,.8,.2,1) .8s both}
+#clock.live .cdate{animation:up .9s cubic-bezier(.2,.8,.2,1) .95s both}
+#clock.live .wave path{stroke-dasharray:2400;animation:draw 2.2s cubic-bezier(.2,.8,.2,1) .2s both}
+#clock.live .wave path:nth-child(2){animation-delay:.35s}
+#clock.live .wave path:nth-child(3){animation-delay:.5s}
+@keyframes inL{from{opacity:0;transform:translateX(-50px)}}
+@keyframes up{from{opacity:0;transform:translateY(40px)}}
+@keyframes draw{from{stroke-dashoffset:2400}to{stroke-dashoffset:0}}
+
+/* Afiş */
+#poster{background:#000}
+#poster img{width:100%;height:100%;object-fit:cover;display:block}
+#poster.live img{animation:kb 15s linear both}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.06)}}
+
+/* Geçiş: kırmızı ve lacivert çapraz perde */
+#sweep{position:absolute;inset:0;z-index:10;pointer-events:none}
+#sweep i{position:absolute;inset:0;clip-path:polygon(120% 0,120% 0,100% 100%,100% 100%)}
+#sweep .r{background:var(--red)}
+#sweep .n{background:linear-gradient(120deg,var(--navy) 0,var(--navy2) 100%);display:flex;align-items:center;justify-content:center}
+#sweep .n b{color:#fff;font:800 120px/1 'Segoe UI',system-ui,sans-serif;letter-spacing:-2px;opacity:0}
+#sweep.go .r{animation:wipe 1.6s cubic-bezier(.77,0,.18,1) both}
+#sweep.go .n{animation:wipe 1.6s cubic-bezier(.77,0,.18,1) .09s both}
+#sweep.go .n b{animation:lbl 1.6s ease .09s both}
+@keyframes wipe{
+  0%{clip-path:polygon(120% 0,120% 0,100% 100%,100% 100%)}
+  45%,55%{clip-path:polygon(0% 0,120% 0,100% 100%,-20% 100%)}
+  100%{clip-path:polygon(0% 0,0% 0,-20% 100%,-20% 100%)}
+}
+@keyframes lbl{0%,30%{opacity:0;transform:translateX(60px)}48%,56%{opacity:1;transform:none}75%,100%{opacity:0;transform:translateX(-60px)}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important}
+  #sweep{display:none}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <section class="view" id="video">
+    <video id="vid" src="media/f3p.mp4" muted playsinline preload="auto"></video>
+  </section>
+
+  <section class="view" id="clock">
+    <div class="brand"><b>F3P</b><span>Model Uçak</span><small>Havacılık Kulübü</small></div>
+    <div class="flip"><span class="fd"></span><span class="fd"></span><span class="colon">:</span><span class="fd"></span><span class="fd"></span></div>
+    <div class="ycount"></div>
+    <div class="cdate"></div>
+    <svg class="wave" viewBox="0 0 1920 190" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M-20 120 C 420 40, 760 190, 1180 110 S 1760 60, 1940 100" stroke="#0f2a5c" stroke-width="10"/>
+      <path d="M-20 150 C 440 80, 780 210, 1200 140 S 1770 95, 1940 130" stroke="#d62828" stroke-width="7"/>
+      <path d="M-20 172 C 460 115, 800 225, 1220 165 S 1780 125, 1940 158" stroke="#1d3f7a" stroke-width="4" opacity=".5"/>
+    </svg>
+  </section>
+
+  <section class="view" id="poster">
+    <img src="media/afis.jpg" alt="F3P Model Uçak afişi">
+  </section>
+
+  <div id="sweep" aria-hidden="true"><i class="r"></i><i class="n"><b>F3P</b></i></div>
+</div>
+
+<script>
+/* Döngü: video > saat ve YKS (30 sn) > afiş (15 sn) > video ... Dokunmadan kendi döner. */
+(function () {
+  var CLOCK_MS = 30000, POSTER_MS = 15000, SWEEP_MS = 1700, SWAP_MS = 880;
+  var YKS = new Date(2027, 5, 19, 10, 15); // eski panodaki tarih
+  var stage = document.getElementById('stage'), vid = document.getElementById('vid'), sweep = document.getElementById('sweep');
+  var views = { video: document.getElementById('video'), clock: document.getElementById('clock'), poster: document.getElementById('poster') };
+  var ds = views.clock.querySelectorAll('.fd'), yc = views.clock.querySelector('.ycount'), dt = views.clock.querySelector('.cdate');
+  var timer = null, busy = false, cur = null;
+
+  function fit() {
+    var s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    stage.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  addEventListener('resize', fit); fit();
+
+  function tick() {
+    var n = new Date(), t = ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2);
+    for (var i = 0; i < 4; i++) {
+      if (ds[i].textContent !== t[i]) {
+        ds[i].textContent = t[i];
+        ds[i].classList.remove('tick'); void ds[i].offsetWidth; ds[i].classList.add('tick');
+      }
+    }
+    dt.textContent = n.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    var ms = YKS - n;
+    if (ms > 0) {
+      var s = Math.floor(ms / 1000);
+      yc.textContent = "YKS'ye " + Math.floor(s / 86400) + ' gün ' + Math.floor(s % 86400 / 3600) + ' saat';
+    } else {
+      yc.textContent = 'YKS 2027 başladı';
+    }
+  }
+  tick(); setInterval(tick, 1000);
+
+  function replay(el) { el.classList.remove('live'); void el.offsetWidth; el.classList.add('live'); }
+
+  function show(name) {
+    clearTimeout(timer);
+    cur = name;
+    for (var k in views) views[k].classList.toggle('on', k === name);
+    if (name === 'video') {
+      vid.currentTime = 0;
+      var p = vid.play();
+      if (p && p.catch) p.catch(function () { timer = setTimeout(function () { go('clock'); }, 3000); });
+      timer = setTimeout(function () { go('clock'); }, 180000); // yedek: video takılırsa 3 dk sonra geç
+    } else {
+      vid.pause();
+    }
+    if (name === 'clock') { replay(views.clock); timer = setTimeout(function () { go('poster'); }, CLOCK_MS); }
+    if (name === 'poster') { replay(views.poster); timer = setTimeout(function () { go('video'); }, POSTER_MS); }
+  }
+
+  function go(name) {
+    if (busy) return;
+    busy = true; clearTimeout(timer);
+    sweep.classList.remove('go'); void sweep.offsetWidth; sweep.classList.add('go');
+    setTimeout(function () { show(name); }, SWAP_MS); // perde ekranı tam kapattığında değiştir
+    setTimeout(function () { busy = false; }, SWEEP_MS);
+  }
+
+  // Ok tuşları: sağ ok sonraki, sol ok önceki ekran (geçiş sürerken yok sayılır)
+  var ORDER = ['video', 'clock', 'poster'];
+  addEventListener('keydown', function (e) {
+    var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d || !cur) return;
+    e.preventDefault();
+    go(ORDER[(ORDER.indexOf(cur) + d + ORDER.length) % ORDER.length]);
+  });
+
+  vid.addEventListener('ended', function () { if (cur === 'video') go('clock'); });
+  vid.addEventListener('error', function () { if (cur === 'video') go('clock'); });
+  show('video');
+})();
+</script>
+</body>
+</html>
