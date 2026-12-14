@@ -148,7 +148,7 @@ html,body{height:100%;background:#000;overflow:hidden;cursor:none}
     if (name === 'video') {
       vid.currentTime = 0;
       var p = vid.play();
-      if (p && p.catch) p.catch(function () { timer = setTimeout(function () { go('clock'); }, 3000); });
+      if (p && p.catch) p.catch(function () { if (cur !== 'video') return; clearTimeout(timer); timer = setTimeout(function () { go('clock'); }, 3000); });
       timer = setTimeout(function () { go('clock'); }, 180000); // yedek: video takılırsa 3 dk sonra geç
     } else {
       vid.pause();
