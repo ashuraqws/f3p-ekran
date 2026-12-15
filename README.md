@@ -24,4 +24,15 @@ Sonra başa döner. Ekranlar arasında kırmızı-lacivert çapraz perde geçiş
 - `media/afis.jpg`: videonun sonundaki afiş
 
 ## Ayarlar
-`index.html` içindeki `CLOCK_MS` (saat süresi), `POSTER_MS` (afiş süresi) ve `YKS` (sınav tarihi) değerleri değiştirilebilir.
+Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi `index.html` içindeki `YKS` sabitinde tanımlıdır.
+
+## Kontrol paneli
+
+**https://ashuraqws.github.io/f3p-ekran/admin/**
+
+Adını ve panel şifresini girerek slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir, özel slaytları düzenleyip silebilir ve son 200 işlemi görebilirsin.
+
+- Dosya başına sınır **50 MB**. JPEG, PNG, WebP, GIF, MP4 ve WebM desteklenir.
+- “Kim ekledi” bilgisi ve işlem geçmişindeki ad, giriş ekranında yazılan ada dayanır.
+- Saat ve afiş süreleri artık Supabase'deki sabit slayt satırlarından okunur. Panelde sabit slaytların sırası değiştirilebilir.
+- Okul ekranı listeyi dakikada bir kontrol eder ve değişiklikleri bir sonraki geçişte uygular.

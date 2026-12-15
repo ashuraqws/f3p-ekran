@@ -101,18 +101,22 @@ html,body{height:100%;background:#000;overflow:hidden;cursor:none}
     <img src="media/afis.jpg" alt="F3P Model Uçak afişi">
   </section>
 
+  <section class="view" id="custom"></section>
   <div id="sweep" aria-hidden="true"><i class="r"></i><i class="n"><b>F3P</b></i></div>
 </div>
 
-<script>
-/* Döngü: video > saat ve YKS (30 sn) > afiş (15 sn) > video ... Dokunmadan kendi döner. */
-(function () {
-  var CLOCK_MS = 30000, POSTER_MS = 15000, SWEEP_MS = 1700, SWAP_MS = 880;
+<script type="module">
+  import { URL, KEY, mediaUrl } from './js/config.js';
+  import { buildPlaylist } from './js/playlist.js';
+  import { render } from './js/templates.js';
+
+  var SWEEP_MS = 1700, SWAP_MS = 880;
   var YKS = new Date(2027, 5, 19, 10, 15); // eski panodaki tarih
   var stage = document.getElementById('stage'), vid = document.getElementById('vid'), sweep = document.getElementById('sweep');
-  var views = { video: document.getElementById('video'), clock: document.getElementById('clock'), poster: document.getElementById('poster') };
+  var views = { video: document.getElementById('video'), clock: document.getElementById('clock'), poster: document.getElementById('poster'), custom: document.getElementById('custom') };
   var ds = views.clock.querySelectorAll('.fd'), yc = views.clock.querySelector('.ycount'), dt = views.clock.querySelector('.cdate');
-  var timer = null, busy = false, cur = null;
+  let timer, busy = false, finished = false, current, playback, pending;
+  let playlist = buildPlaylist([]);
 
   function fit() {
     var s = Math.min(innerWidth / 1920, innerHeight / 1080);
@@ -141,43 +145,116 @@ html,body{height:100%;background:#000;overflow:hidden;cursor:none}
 
   function replay(el) { el.classList.remove('live'); void el.offsetWidth; el.classList.add('live'); }
 
-  function show(name) {
+  function show(slide) {
     clearTimeout(timer);
-    cur = name;
-    for (var k in views) views[k].classList.toggle('on', k === name);
-    if (name === 'video') {
-      vid.currentTime = 0;
-      var p = vid.play();
-      if (p && p.catch) p.catch(function () { if (cur !== 'video') return; clearTimeout(timer); timer = setTimeout(function () { go('clock'); }, 3000); });
-      timer = setTimeout(function () { go('clock'); }, 180000); // yedek: video takılırsa 3 dk sonra geç
-    } else {
-      vid.pause();
+    playback?.abort();
+    vid.pause();
+    const previousVideo = views.custom.querySelector('video');
+    if (previousVideo) {
+      previousVideo.pause();
+      previousVideo.removeAttribute('src');
+      previousVideo.load();
     }
-    if (name === 'clock') { replay(views.clock); timer = setTimeout(function () { go('poster'); }, CLOCK_MS); }
-    if (name === 'poster') { replay(views.poster); timer = setTimeout(function () { go('video'); }, POSTER_MS); }
+    views.custom.replaceChildren();
+    current = slide;
+    const name = slide.kind === 'fixed' ? slide.fixed_key : 'custom';
+    for (const key in views) views[key].classList.toggle('on', key === name);
+    if (name === 'custom') views.custom.append(render(slide, mediaUrl(slide.media_path)));
+    if (name === 'clock' || name === 'poster') {
+      if (name === 'poster') views.poster.querySelector('img').style.animationDuration = slide.duration_s + 's';
+      replay(views[name]);
+    }
+
+    const video = name === 'video' ? vid : views.custom.querySelector('video');
+    if (!video) {
+      timer = setTimeout(go, slide.duration_s * 1000);
+      return;
+    }
+
+    playback = new AbortController();
+    const { signal } = playback;
+    video.currentTime = 0;
+    const onError = () => {
+      if (signal.aborted || video.ended) return;
+      clearTimeout(timer);
+      timer = setTimeout(go, 3000);
+    };
+    video.addEventListener('ended', () => {
+      if (busy) finished = true;
+      else go();
+    }, { signal });
+    video.addEventListener('error', onError, { signal });
+    timer = setTimeout(go, name === 'video' ? 180000 : 600000);
+    video.play().catch(onError);
+    if (video.error) onError();
   }
 
-  function go(name) {
-    if (busy) return;
+  function sameSlide(a, b) {
+    return a.kind === b.kind && (a.kind === 'fixed' ? a.fixed_key === b.fixed_key : a.id === b.id);
+  }
+
+  function nextSlide(direction) {
+    const old = playlist;
+    playlist = pending || old;
+    pending = undefined;
+    const at = playlist.findIndex(slide => sameSlide(slide, current));
+    if (at !== -1) return playlist[(at + direction + playlist.length) % playlist.length];
+
+    // Gösterilen slayt silindiyse eski komşulardan hâlâ yayında olanı bul.
+    const former = old.findIndex(slide => sameSlide(slide, current));
+    for (let i = 1; i < old.length; i++) {
+      const neighbor = old[(former + direction * i + old.length) % old.length];
+      const found = playlist.find(slide => sameSlide(slide, neighbor));
+      if (found) return found;
+    }
+    return playlist[direction === 1 ? 0 : playlist.length - 1];
+  }
+
+  function go(direction = 1) {
+    if (busy || !current) return;
     busy = true; clearTimeout(timer);
+    playback?.abort();
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      busy = false;
+      show(nextSlide(direction));
+      return;
+    }
     sweep.classList.remove('go'); void sweep.offsetWidth; sweep.classList.add('go');
-    setTimeout(function () { show(name); }, SWAP_MS); // perde ekranı tam kapattığında değiştir
-    setTimeout(function () { busy = false; }, SWEEP_MS);
+    setTimeout(() => show(nextSlide(direction)), SWAP_MS); // Perde görüntüyü örttüğünde değiştir.
+    setTimeout(() => {
+      busy = false;
+      if (finished) {
+        finished = false;
+        go();
+      }
+    }, SWEEP_MS);
   }
 
-  // Ok tuşları: sağ ok sonraki, sol ok önceki ekran (geçiş sürerken yok sayılır)
-  var ORDER = ['video', 'clock', 'poster'];
-  addEventListener('keydown', function (e) {
-    var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!d || !cur) return;
+  addEventListener('keydown', e => {
+    const direction = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!direction) return;
     e.preventDefault();
-    go(ORDER[(ORDER.indexOf(cur) + d + ORDER.length) % ORDER.length]);
+    if (!busy) go(direction);
   });
 
-  vid.addEventListener('ended', function () { if (cur === 'video') go('clock'); });
-  vid.addEventListener('error', function () { if (cur === 'video') go('clock'); });
-  show('video');
-})();
+  async function refreshPlaylist(timeout = 15000) {
+    try {
+      const response = await fetch(URL + '/rest/v1/slides?select=*&order=position', {
+        headers: { apikey: KEY, Authorization: 'Bearer ' + KEY },
+        cache: 'no-store', signal: AbortSignal.timeout(timeout),
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Array.isArray(data)) pending = buildPlaylist(data);
+    } catch {
+      // Bağlantı yokken son alınan listeyle gösterime devam et.
+    }
+  }
+  await refreshPlaylist(4000);
+  playlist = pending || playlist;
+  pending = undefined;
+  show(playlist[0]);
+  setInterval(refreshPlaylist, 60000);
 </script>
 </body>
 </html>

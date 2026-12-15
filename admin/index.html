@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>F3P Panel</title>
+  <link rel="stylesheet" href="./admin.css">
+  <script type="module" src="./admin.js"></script>
+</head>
+<body>
+  <main id="login" class="login">
+    <form id="login-form" class="card">
+      <h1>F3P Panel</h1>
+      <label for="name">Adın</label>
+      <input id="name" maxlength="40" required autocomplete="name">
+      <label for="password">Şifre</label>
+      <input id="password" type="password" autocomplete="off" required>
+      <button type="submit" class="primary" id="login-button" disabled>Giriş</button>
+      <p id="login-status" class="status" role="status">Panel yükleniyor…</p>
+    </form>
+  </main>
+
+  <div id="panel" hidden>
+    <header class="topbar">
+      <strong>F3P Panel</strong>
+      <div><span id="user-name"></span><button type="button" id="logout">Çıkış</button></div>
+    </header>
+    <div class="layout">
+      <nav aria-label="Panel menüsü">
+        <button type="button" data-page="slides" aria-controls="slides">Slaytlar</button>
+        <button type="button" data-page="wizard" aria-controls="wizard">Yeni Slayt</button>
+        <button type="button" data-page="history" aria-controls="history">Geçmiş</button>
+      </nav>
+      <main class="content">
+        <p id="panel-status" class="status panel-status" role="status"></p>
+        <section id="slides" aria-labelledby="slides-title">
+          <div class="page-head">
+            <h1 id="slides-title" tabindex="-1">Slaytlar</h1>
+            <button type="button" id="new-slide" class="primary">Yeni Slayt</button>
+          </div>
+          <ul id="slide-list" class="slide-list"></ul>
+        </section>
+
+        <section id="wizard" aria-labelledby="wizard-title" hidden>
+          <h1 id="wizard-title" tabindex="-1">Yeni Slayt</h1>
+          <ol class="steps" aria-label="Yayınlama adımları">
+            <li>Medya</li><li>Şablon</li><li>Görünüm</li><li>Süre ve Sıra</li><li>Yayınla</li>
+          </ol>
+          <div class="wizard-layout">
+            <form id="wizard-form" class="card" novalidate>
+              <div class="step">
+                <h2 tabindex="-1">Medya</h2>
+                <label for="media">Görsel veya video seç</label>
+                <input type="file" id="media" aria-describedby="media-help media-name"
+                  accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm">
+                <p id="media-help" class="hint">En fazla 50 MB. JPEG, PNG, WebP, GIF, MP4 veya WebM. Medyasız devam etmek için sonraki adımda Duyuru’yu seçebilirsin.</p>
+                <p id="media-name" class="hint"></p>
+              </div>
+              <div class="step" hidden>
+                <h2 tabindex="-1">Şablon</h2>
+                <fieldset>
+                  <legend>Slayt şablonunu seç</legend>
+                  <div id="template-options" class="template-options"></div>
+                </fieldset>
+              </div>
+              <div class="step" hidden>
+                <h2 tabindex="-1">Görünüm</h2>
+                <div class="colors">
+                  <label for="bg">Zemin<input type="color" id="bg"></label>
+                  <label for="accent">Vurgu<input type="color" id="accent"></label>
+                  <label for="text">Yazı<input type="color" id="text"></label>
+                </div>
+                <label for="radius">Köşe <output id="radius-value" for="radius"></output></label>
+                <input type="range" id="radius" min="0" max="48">
+                <label for="align">Yerleşim</label>
+                <select id="align"><option value="sol">Sol</option><option value="orta">Orta</option><option value="sag">Sağ</option></select>
+                <label for="textPos">Yazı konumu</label>
+                <select id="textPos"><option value="ust">Üstte</option><option value="alt">Altta</option></select>
+                <label for="title">Başlık</label>
+                <input id="title" maxlength="120">
+                <label for="body">Açıklama</label>
+                <textarea id="body" rows="4" maxlength="500"></textarea>
+              </div>
+              <div class="step" hidden>
+                <h2 tabindex="-1">Süre ve Sıra</h2>
+                <div id="duration-field">
+                  <label for="duration">Süre (saniye)</label>
+                  <input id="duration" type="number" min="3" max="600" step="1" required>
+                </div>
+                <p id="video-duration" class="hint" hidden>Videonun süresi kadar gösterilir.</p>
+                <label for="after">Hangi slayttan sonra gelsin?</label>
+                <select id="after"></select>
+              </div>
+              <div class="step" hidden>
+                <h2 tabindex="-1">Yayınla</h2>
+                <dl id="summary"></dl>
+              </div>
+              <p id="wizard-status" class="status" role="status"></p>
+              <div class="wizard-actions">
+                <button type="button" id="back">Geri</button>
+                <button type="submit" id="next" class="primary">İleri</button>
+              </div>
+            </form>
+            <aside class="card preview-card" aria-labelledby="preview-title">
+              <h2 id="preview-title">Canlı önizleme</h2>
+              <div id="preview" class="preview"></div>
+            </aside>
+          </div>
+        </section>
+
+        <section id="history" aria-labelledby="history-title" hidden>
+          <h1 id="history-title" tabindex="-1">Geçmiş</h1>
+          <p id="history-empty" class="hint" hidden>Henüz işlem kaydı yok.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Saat</th><th scope="col">Kim</th><th scope="col">İşlem</th><th scope="col">Ayrıntı</th></tr></thead>
+              <tbody id="log-list"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</body>
+</html>
