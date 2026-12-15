@@ -427,7 +427,7 @@ $('media').addEventListener('change', () => {
   let warning = '';
   if (chosen) {
     if (!chosen.size) warning = 'Bu dosya boş. Başka bir dosya seç.';
-    else if (chosen.size > 50 * 1024 * 1024) warning = 'Dosya 50 MB sınırını aşıyor.';
+    else if (chosen.size > 50 * 1024 * 1024) warning = 'Dosya 50 MB sınırını aşıyor. Videoyu küçültüp tekrar dene.';
     else if (!Object.hasOwn(formats, chosen.type)) warning = 'Bu dosya türü desteklenmiyor. JPEG, PNG, WebP, GIF, MP4 veya WebM seç.';
     else {
       file = chosen;
@@ -534,7 +534,7 @@ async function publish(slide) {
       if (file && slide.template !== 'duyuru') {
         status('wizard-status', 'Dosya yükleniyor…');
         const path = crypto.randomUUID() + formats[file.type];
-        dataOf(await supabase.storage.from('media').upload(path, file, { contentType: file.type }),
+        dataOf(await supabase.storage.from('media').upload(path, file, { contentType: file.type, cacheControl: '31536000' }),
           'Dosya yüklenemedi. Bağlantını kontrol edip tekrar dene.');
         uploaded = path;
         slide.media_path = uploaded;
