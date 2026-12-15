@@ -73,10 +73,7 @@ html,body{height:100%;background:#000;overflow:hidden;cursor:none}
 }
 @keyframes lbl{0%,30%{opacity:0;transform:translateX(60px)}48%,56%{opacity:1;transform:none}75%,100%{opacity:0;transform:translateX(-60px)}}
 
-@media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation:none!important}
-  #sweep{display:none}
-}
+/* Okul ekranı: Windows'ta animasyonlar kapalı olsa da geçişler çalışsın. */
 </style>
 </head>
 <body>
@@ -214,11 +211,6 @@ html,body{height:100%;background:#000;overflow:hidden;cursor:none}
     if (busy || !current) return;
     busy = true; clearTimeout(timer);
     playback?.abort();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      busy = false;
-      show(nextSlide(direction));
-      return;
-    }
     sweep.classList.remove('go'); void sweep.offsetWidth; sweep.classList.add('go');
     setTimeout(() => show(nextSlide(direction)), SWAP_MS); // Perde görüntüyü örttüğünde değiştir.
     setTimeout(() => {
