@@ -11,8 +11,7 @@ const formats = {
   'image/gif': '.gif', 'video/mp4': '.mp4', 'video/webm': '.webm',
 };
 const styleFields = ['bg', 'accent', 'text', 'radius', 'align', 'textPos'];
-const nameKey = 'f3p-panel-name';
-let supabase, who = '', rows = [], busy = false, page;
+let supabase, signedIn = false, rows = [], busy = false, page;
 let edited, file, objectUrl, step, previewKey;
 
 function element(tag, content) {
@@ -46,7 +45,7 @@ async function readRows() {
 
 async function log(action, detail = '') {
   try {
-    const { error } = await supabase.from('activity_log').insert({ who, action, detail: [...detail].slice(0, 300).join('') });
+    const { error } = await supabase.from('activity_log').insert({ who: 'Panel', action, detail: [...detail].slice(0, 300).join('') });
     if (!error) return '';
   } catch {
     // Slayt kaydedildiyse geçmiş hatası yüzünden geri alınmaz.
@@ -57,12 +56,12 @@ async function log(action, detail = '') {
 function showLogin() {
   $('login').hidden = false;
   $('panel').hidden = true;
-  who = '';
+  signedIn = false;
   if (!busy) clearMedia();
 }
 
 async function openPanel() {
-  $('user-name').textContent = who;
+  signedIn = true;
   $('panel').hidden = false;
   $('login').hidden = true;
   await navigate('slides');
@@ -71,12 +70,6 @@ async function openPanel() {
 $('login-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!supabase || $('login-button').disabled) return;
-  const name = $('name').value.trim();
-  if (!name || [...name].length > 40) {
-    status('login-status', 'Adını 1–40 karakter arasında yaz.', true);
-    $('name').focus();
-    return;
-  }
   $('login-button').disabled = true;
   status('login-status', 'Giriş yapılıyor…');
   try {
@@ -90,8 +83,6 @@ $('login-form').addEventListener('submit', async event => {
       input.focus();
       return;
     }
-    who = name;
-    localStorage.setItem(nameKey, name);
     const warning = await log('giriş yaptı');
     status('login-status');
     await openPanel();
@@ -128,7 +119,7 @@ function selectPage(destination) {
 }
 
 async function navigate(destination, slide) {
-  if (busy || !who) return;
+  if (busy || !signedIn) return;
   selectPage(destination);
   status('panel-status');
 
@@ -167,7 +158,7 @@ for (const button of pageButtons) button.addEventListener('click', () => navigat
 $('new-slide').addEventListener('click', () => navigate('wizard'));
 
 async function operate(statusId, waiting, task) {
-  if (busy || !who) return false;
+  if (busy || !signedIn) return false;
   busy = true;
   $('next').disabled = true;
   status(statusId, waiting);
@@ -181,7 +172,7 @@ async function operate(statusId, waiting, task) {
   } finally {
     busy = false;
     $('next').disabled = false;
-    if (!who) clearMedia();
+    if (!signedIn) clearMedia();
   }
 }
 
@@ -209,7 +200,7 @@ function drawSlides() {
     info.className = 'slide-info';
     info.append(element('h2', label(row)));
     const meta = element('p', [row.kind === 'fixed' ? 'Sabit slayt' : TEMPLATES[row.template] || 'Özel slayt',
-      durationLabel(row), 'Ekleyen: ' + (row.created_by || '—')].join(' · '));
+      durationLabel(row)].join(' · '));
     meta.className = 'hint';
     info.append(meta);
     const actions = element('div');
@@ -239,7 +230,7 @@ function drawSlides() {
 }
 
 async function setPosition(id, before, after) {
-  const changed = dataOf(await supabase.from('slides').update({ position: after }).eq('id', id)
+  const changed = dataOf(await supabase.from('slides').update({ position: after, updated_by: 'Panel' }).eq('id', id)
     .eq('position', before).select('id,updated_at').maybeSingle(), 'Slayt sırası kaydedilemedi.');
   if (!changed) throw new Error('Slayt sırası başka bir oturumda değişti. Listeyi yenileyip tekrar dene.');
   return changed.updated_at;
@@ -353,13 +344,13 @@ async function deleteSlide(row) {
 }
 
 async function loadHistory() {
-  const records = dataOf(await supabase.from('activity_log').select('at,who,action,detail')
+  const records = dataOf(await supabase.from('activity_log').select('at,action,detail')
     .order('at', { ascending: false }).limit(200), 'Geçmiş okunamadı. Bağlantını kontrol et.');
   const format = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'medium' });
   const list = records.map(record => {
     const tr = element('tr');
     const date = new Date(record.at);
-    tr.append(...[Number.isNaN(date.getTime()) ? '—' : format.format(date), record.who, record.action, record.detail]
+    tr.append(...[Number.isNaN(date.getTime()) ? '—' : format.format(date), record.action, record.detail]
       .map(value => element('td', value)));
     return tr;
   });
@@ -559,10 +550,10 @@ async function publish(slide) {
       if (afterId && after < 0) throw new Error('Seçilen sıra değişti. Slaytı yeniden açıp sıra seç.');
       const anchor = order[after];
       const position = 1 + fresh.reduce((max, row) => Math.max(max, row.position), 0);
-      const row = { ...slide, updated_by: who };
+      const row = { ...slide, updated_by: 'Panel' };
       if (!edited) {
         insertAttempted = true;
-        dataOf(await supabase.from('slides').insert({ ...row, id, kind: 'custom', position, created_by: who }),
+        dataOf(await supabase.from('slides').insert({ ...row, id, kind: 'custom', position, created_by: 'Panel' }),
           'Slayt eklenemedi. Tekrar dene.');
       }
       order.splice(after + 1, 0, previous || { id, position });
@@ -601,15 +592,14 @@ async function publish(slide) {
 }
 
 try {
+  localStorage.removeItem('f3p-panel-name');
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/+esm');
   supabase = createClient(URL, KEY, { auth: { detectSessionInUrl: false } });
-  $('name').value = (localStorage.getItem(nameKey) || '').slice(0, 40);
   supabase.auth.onAuthStateChange(event => {
     if (event === 'SIGNED_OUT') showLogin();
   });
   const { data, error } = await supabase.auth.getSession();
-  if (data?.session?.user?.email === PANEL_EMAIL && $('name').value.trim()) {
-    who = $('name').value.trim();
+  if (data?.session?.user?.email === PANEL_EMAIL) {
     await openPanel();
   }
   $('login-button').disabled = false;

@@ -11,8 +11,6 @@
   <main id="login" class="login">
     <form id="login-form" class="card">
       <h1>F3P Panel</h1>
-      <label for="name">Adın</label>
-      <input id="name" maxlength="40" required autocomplete="name">
       <label for="password">Şifre</label>
       <input id="password" type="password" autocomplete="off" required>
       <button type="submit" class="primary" id="login-button" disabled>Giriş</button>
@@ -23,7 +21,7 @@
   <div id="panel" hidden>
     <header class="topbar">
       <strong>F3P Panel</strong>
-      <div><span id="user-name"></span><button type="button" id="logout">Çıkış</button></div>
+      <button type="button" id="logout">Çıkış</button>
     </header>
     <div class="layout">
       <nav aria-label="Panel menüsü">
@@ -113,7 +111,7 @@
           <p id="history-empty" class="hint" hidden>Henüz işlem kaydı yok.</p>
           <div class="table-wrap">
             <table>
-              <thead><tr><th scope="col">Saat</th><th scope="col">Kim</th><th scope="col">İşlem</th><th scope="col">Ayrıntı</th></tr></thead>
+              <thead><tr><th scope="col">Saat</th><th scope="col">İşlem</th><th scope="col">Ayrıntı</th></tr></thead>
               <tbody id="log-list"></tbody>
             </table>
           </div>

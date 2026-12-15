@@ -30,9 +30,9 @@ Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi
 
 **https://ashuraqws.github.io/f3p-ekran/admin/**
 
-Adını ve panel şifresini girerek slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir, özel slaytları düzenleyip silebilir ve son 200 işlemi görebilirsin.
+Panele yalnız ortak şifreyle giriş yapılır. Slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir ve özel slaytları düzenleyip silebilirsin.
 
 - Dosya başına sınır **50 MB**. JPEG, PNG, WebP, GIF, MP4 ve WebM desteklenir.
-- “Kim ekledi” bilgisi ve işlem geçmişindeki ad, giriş ekranında yazılan ada dayanır.
+- Geçmiş, son 200 işlemin ne zaman yapıldığını ve ayrıntılarını gösterir.
 - Saat ve afiş süreleri artık Supabase'deki sabit slayt satırlarından okunur. Panelde sabit slaytların sırası değiştirilebilir.
 - Okul ekranı listeyi dakikada bir kontrol eder ve değişiklikleri bir sonraki geçişte uygular.

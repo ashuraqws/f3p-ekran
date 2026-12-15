@@ -62,8 +62,6 @@ fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
   padding: .6rem clamp(1rem, 4vw, 3rem);
 }
 .topbar strong { color: var(--navy); font-size: 1.25rem; }
-.topbar div { display: flex; align-items: center; gap: .85rem; min-width: 0; }
-#user-name { overflow-wrap: anywhere; }
 .layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); min-height: calc(100vh - 66px); }
 nav { padding: 1.25rem 1rem; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: .45rem; }
 nav button { text-align: left; border-color: transparent; }
