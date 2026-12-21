@@ -1,6 +1,6 @@
 import { URL, KEY, PANEL_EMAIL, mediaUrl } from '../js/config.js';
 import { FIXED_NAMES, TEMPLATES, validDuration } from '../js/playlist.js';
-import { render, slideStyle } from '../js/templates.js';
+import { render, slideStyle } from '../js/templates.js?v=2';
 
 const $ = id => document.getElementById(id);
 const pageButtons = [...document.querySelectorAll('[data-page]')];

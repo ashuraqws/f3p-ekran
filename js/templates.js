@@ -35,14 +35,14 @@ export function render(slide, mediaUrl) {
   });
   const side = template === 'yanyana';
   const announcement = template === 'duyuru';
-  const announcementTitleSize = title?.length > 64 ? '50px' : title?.length > 36 ? '72px' : '100px';
+  const announcementTitleSize = title?.length > 120 ? '38px' : title?.length > 64 ? '50px' : title?.length > 36 ? '72px' : '100px';
   if (title) copy.append(element('h1', {
-    margin: '0', fontWeight: '800', lineHeight: '1.06',
-    fontSize: announcement ? announcementTitleSize : side ? (title.length > 64 ? '42px' : '62px') : '57px',
+    margin: '0', fontWeight: '800', lineHeight: '1.06', whiteSpace: 'pre-line',
+    fontSize: announcement ? announcementTitleSize : side ? (title.length > 120 ? '32px' : title.length > 64 ? '42px' : '62px') : '57px',
   }, title));
   if (body) copy.append(element('p', {
-    margin: '0', fontSize: announcement ? (body.length > 200 ? '34px' : '54px')
-      : side ? (body.length > 260 ? '26px' : '39px') : '32px',
+    margin: '0', fontSize: announcement ? (body.length > 600 ? '24px' : body.length > 200 ? '34px' : '54px')
+      : side ? (body.length > 600 ? '20px' : body.length > 260 ? '26px' : '39px') : '32px',
     lineHeight: '1.23', whiteSpace: 'pre-line',
     ...(announcement ? {} : {
       display: '-webkit-box', WebkitBoxOrient: 'vertical',
