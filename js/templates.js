@@ -35,10 +35,10 @@ export function render(slide, mediaUrl) {
   });
   const side = template === 'yanyana';
   const announcement = template === 'duyuru';
-  const announcementTitleSize = title?.length > 120 ? '38px' : title?.length > 64 ? '50px' : title?.length > 36 ? '72px' : '100px';
+  const announcementTitleSize = title?.length > 300 ? '28px' : title?.length > 120 ? '38px' : title?.length > 64 ? '50px' : title?.length > 36 ? '72px' : '100px';
   if (title) copy.append(element('h1', {
     margin: '0', fontWeight: '800', lineHeight: '1.06', whiteSpace: 'pre-line',
-    fontSize: announcement ? announcementTitleSize : side ? (title.length > 120 ? '32px' : title.length > 64 ? '42px' : '62px') : '57px',
+    fontSize: announcement ? announcementTitleSize : side ? (title.length > 300 ? '24px' : title.length > 120 ? '32px' : title.length > 64 ? '42px' : '62px') : '57px',
   }, title));
   if (body) copy.append(element('p', {
     margin: '0', fontSize: announcement ? (body.length > 600 ? '24px' : body.length > 200 ? '34px' : '54px')
