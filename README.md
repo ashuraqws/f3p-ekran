@@ -30,7 +30,7 @@ Sonra başa döner. Ekranlar arasında kırmızı-lacivert çapraz perde geçiş
 - `tests/dev-server.mjs`: canlı veriye dokunmadan bilgisayarda deneme sunucusu (`node tests/dev-server.mjs`)
 
 ## Ayarlar
-Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi `index.html` içindeki `YKS` sabitinde tanımlıdır.
+Slaytların süresi ve sırası kontrol panelinden ayarlanır. Sayacın varsayılanı `js/playlist.js` içindeki `CLOCK_DEFAULTS`tır.
 
 ## Kontrol paneli
 
@@ -43,5 +43,6 @@ Panele yalnız ortak şifreyle giriş yapılır. Slaytların sırasını değiş
 - **Son Dakika** sayfasındaki duyuru ekranda yaklaşık 1 dakika içinde görünür.
 - Dosya başına sınır **50 MB**. JPEG, PNG, WebP, GIF, MP4 ve WebM desteklenir.
 - Geçmiş, son 200 işlemin ne zaman yapıldığını ve ayrıntılarını gösterir.
-- Saat ve afiş süreleri artık Supabase'deki sabit slayt satırlarından okunur. Panelde sabit slaytların sırası değiştirilebilir.
+- Saat, F3P videosu ve afiş de düzenlenip silinebilir; silineni **Yeni Slayt** bölümünden geri eklenir. Son kalan slayt silinemez.
+- Saatin üç tasarımı var: Uçuş rotası, Kalkış tabelası, Kokpit göstergesi. Renk, sayaç yazısı ve hedef tarih panelden değişir.
 - Okul ekranı listeyi dakikada bir kontrol eder ve değişiklikleri bir sonraki geçişte uygular.
