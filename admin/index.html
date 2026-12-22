@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>F3P Panel</title>
-  <link rel="stylesheet" href="./admin.css?v=11">
-  <script type="module" src="./admin.js?v=11"></script>
+  <link rel="stylesheet" href="./admin.css?v=13">
+  <script type="module" src="./admin.js?v=13"></script>
 </head>
 <body>
   <main id="login" class="login">
@@ -69,11 +69,35 @@
             <form id="wizard-form" class="card" novalidate>
               <div class="step">
                 <h2 tabindex="-1">Şablon seç</h2>
+                <p id="template-note" class="note" hidden>Hazır slaytın türü değişmez. Başka bir şablon istersen Yeni Slayt’tan ekle.</p>
                 <div id="template-options"></div>
               </div>
 
               <div class="step" hidden>
-                <h2 tabindex="-1">İçerik</h2>
+                <h2 id="content-title" tabindex="-1">İçerik</h2>
+
+                <div id="clock-field">
+                  <fieldset class="field">
+                    <legend>Saatin tasarımını seç</legend>
+                    <div id="clock-designs" class="clock-designs"></div>
+                  </fieldset>
+                  <fieldset class="field">
+                    <legend>Renk</legend>
+                    <div id="clock-themes" class="choices"></div>
+                  </fieldset>
+                  <div class="field">
+                    <label for="clock-label">Sayaç yazısı</label>
+                    <input id="clock-label" type="text" maxlength="24" autocomplete="off" aria-describedby="clock-label-error clock-label-help">
+                    <p id="clock-label-error" class="field-error"></p>
+                    <p id="clock-label-help" class="hint">Örneğin YKS'ye. En çok 24 karakter.</p>
+                  </div>
+                  <div class="field">
+                    <label for="clock-target">Sayacın hedef tarihi ve saati</label>
+                    <input id="clock-target" type="datetime-local" aria-describedby="clock-target-error">
+                    <p id="clock-target-error" class="field-error"></p>
+                  </div>
+                  <button type="button" id="clock-reset">Varsayılana dön</button>
+                </div>
 
                 <div id="media-field" class="field">
                   <span id="media-label" class="field-label">Görsel veya video</span>
@@ -120,7 +144,7 @@
                   <p id="name-error" class="field-error"></p>
                 </div>
 
-                <div class="field">
+                <div id="title-field" class="field">
                   <label for="title" id="title-label">Başlık</label>
                   <textarea id="title" rows="2" maxlength="1000" aria-describedby="title-error title-help"></textarea>
                   <p id="title-error" class="field-error"></p>

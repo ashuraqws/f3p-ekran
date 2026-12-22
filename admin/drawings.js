@@ -1,4 +1,4 @@
-// Şablon seçme ekranındaki küçük çizimler ve sabit slaytların minyatürleri.
+// Şablon seçme ekranındaki küçük çizimler.
 const N = '#0f2a5c', M = '#8ea6cb', R = '#d62828', W = '#fff', L = '#c5d3e8';
 const photo = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${L}"/>` +
   `<path d="M${x} ${y + h}l${w * .32} ${-h * .5} ${w * .2} ${h * .25} ${w * .2} ${-h * .37} ${w * .28} ${h * .62}z" fill="${M}"/>` +
@@ -20,6 +20,10 @@ const drawings = {
   kutlama: `<path d="M80 9l5 10 11 1.6-8 7.8 1.9 11L80 34.2l-9.9 5.2 1.9-11-8-7.8 11-1.6z" fill="${R}"/>` + line(30, 50, 100, 11) + line(50, 70, 60, 4, M) +
     `<g fill="${M}"><circle cx="24" cy="22" r="2.5"/><circle cx="136" cy="18" r="2.5"/><circle cx="118" cy="35" r="2"/><circle cx="42" cy="36" r="2"/></g>`,
   program: line(14, 10, 60, 7) + [27, 42, 57, 72].map((y, i) => `<rect x="14" y="${y}" width="22" height="9" rx="2" fill="${R}"/>` + line(45, y + 2, [88, 70, 96, 58][i], 5)).join(''),
+  clock: [['1', 37], ['0', 61], ['2', 99], ['4', 123]].map(([n, x]) => `<rect x="${x - 11}" y="16" width="22" height="32" rx="3" fill="${W}"/>` + words(n, x, 41, 24, N)).join('') +
+    `<circle cx="80" cy="27" r="2.5" fill="${R}"/><circle cx="80" cy="38" r="2.5" fill="${R}"/><path d="M14 78Q80 48 146 78" fill="none" stroke="${M}" stroke-width="2.5" stroke-dasharray="6 5"/><path d="M14 78Q47 63 80 63" fill="none" stroke="${R}" stroke-width="3"/><path d="M75 56l16 7-16 7 4-7z" fill="${W}"/>`,
+  video: photo(0, 0, 160, 90) + `<circle cx="80" cy="45" r="19" fill="${R}"/><path d="M74 35l17 10-17 10z" fill="${W}"/>`,
+  poster: `<rect x="50" y="7" width="60" height="76" fill="${W}"/>` + photo(55, 12, 50, 40) + line(55, 59, 50, 6, R) + line(55, 70, 34, 4, M),
 };
 
 export function drawTemplate(key) {
@@ -28,23 +32,4 @@ export function drawTemplate(key) {
   box.setAttribute('aria-hidden', 'true');
   box.innerHTML = `<svg viewBox="0 0 160 90"><rect width="160" height="90" fill="${N}"/>${drawings[key] || ''}</svg>`;
   return box;
-}
-
-// Sabit slaytlar index.html içinde çizilir; listede yalnız duran bir benzeri görünür.
-export function drawFixed(key) {
-  const scene = document.createElement('article');
-  scene.className = 'fixed-scene ' + key;
-  if (key === 'clock') {
-    const now = new Date();
-    const digits = [now.getHours(), now.getMinutes()].map(n => String(n).padStart(2, '0'));
-    scene.innerHTML = `<div class="fs-brand"><b>F3P</b><span>Model Uçak</span></div><div class="fs-clock">${
-      [...digits[0]].map(n => `<b>${n}</b>`).join('')}<i>:</i>${[...digits[1]].map(n => `<b>${n}</b>`).join('')}</div><div class="fs-yks">YKS sayacı</div>` +
-      `<svg viewBox="0 0 1920 220"><path d="M120 150C520 40 1340 40 1800 150" fill="none" stroke="${M}" stroke-width="10" stroke-dasharray="26 26"/><path d="M120 150C330 92 640 64 960 64" fill="none" stroke="${R}" stroke-width="12"/><path d="M930 28l92 36-92 36 20-36z" fill="${N}"/></svg>`;
-  } else {
-    const media = document.createElement(key === 'video' ? 'video' : 'img');
-    if (key === 'poster') media.alt = '';
-    media.src = key === 'video' ? '../media/f3p.mp4' : '../media/afis.jpg';
-    scene.append(media);
-  }
-  return scene;
 }

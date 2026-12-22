@@ -1,7 +1,11 @@
 import { URL, KEY, PANEL_EMAIL, mediaUrl } from '../js/config.js';
-import { FIXED_NAMES, TEMPLATES, TEMPLATE_MEDIA, isActive, validData, validDuration } from '../js/playlist.js?v=10';
-import { PRESETS, render, slideStyle } from '../js/templates.js?v=10';
-import { drawFixed, drawTemplate } from './drawings.js?v=10';
+import {
+  CLOCK_DEFAULTS, CLOCK_DESIGNS, CLOCK_THEMES, FIXED_DURATION, FIXED_NAMES, TEMPLATES, TEMPLATE_MEDIA,
+  clockData, isActive, validData, validDuration, validFixed,
+} from '../js/playlist.js?v=12';
+import { PRESETS, render, slideStyle } from '../js/templates.js?v=12';
+import { createClock } from '../js/clock.js?v=12';
+import { drawTemplate } from './drawings.js?v=12';
 import { startLoginPlane } from './login-plane.js?v=10';
 
 const $ = id => document.getElementById(id);
@@ -18,11 +22,17 @@ const LAST_STEP = steps.length - 1;
 const groups = [
   ['Medya', 'Fotoğraf veya video öne çıkar', ['kutu', 'bant', 'tamekran', 'yanyana', 'galeri']],
   ['Bilgi', 'Yazı ve sayı öne çıkar', ['duyuru', 'etkinlik', 'gerisayim', 'sayi', 'kutlama', 'program']],
+  ['Hazır slaytlar', 'Her birinden bir tane olur', ['clock', 'video', 'poster']],
 ];
+const APPEARANCE_STEP = 2;
+const fixedFiles = { video: '../media/f3p.mp4', poster: '../media/afis.jpg' };
+const designHints = { rota: 'Uçak, dakika boyunca rotayı uçar', tabela: 'Havaalanı panosu gibi', kokpit: 'Uçak göstergesi gibi' };
+const imageTypes = Object.keys(formats).filter(type => type.startsWith('image/')), videoTypes = Object.keys(formats).filter(type => type.startsWith('video/'));
 const describe = {
   kutu: 'Çerçeve içinde', bant: 'Boydan boya', tamekran: 'Bütün ekran', yanyana: 'Yanında yazı', galeri: '2–4 fotoğraf',
   duyuru: 'Büyük yazı', etkinlik: 'Tarih, saat, yer', gerisayim: 'Bir güne kalan süre', sayi: 'Tek sayı öne çıkar',
   kutlama: 'İsim ve tebrik', program: 'Saatli liste',
+  clock: '3 tasarım, sınav sayacı', video: 'Tanıtım videosu', poster: 'Tam ekran görsel',
 };
 // Şablona göre başlık alanı: [etiket, zorunlu mu, boşsa uyarı, ipucu]
 const titleField = {
@@ -38,7 +48,7 @@ const goodData = {
   sayi: { number: '1' }, kutlama: { name: 'A' },
 };
 let supabase, signedIn = false, rows = [], busy = false, page;
-let edited, file, objectUrl, mediaRemoved = false, gallery = [], step, previewKey;
+let edited, file, objectUrl, mediaRemoved = false, gallery = [], step, previewKey, designKey, usualDuration;
 let dirty = false, sizeCheck = 0;
 let thumbs = new Map(), stopPlane, planeWanted = false, announcement;
 
@@ -58,10 +68,21 @@ function dataOf({ data, error }, message) {
   return data;
 }
 
+const isFixed = key => Object.hasOwn(FIXED_NAMES, key ?? '');
+
+function fileMode(template) {
+  return isFixed(template) ? (template === 'clock' ? 'none' : 'optional') : TEMPLATE_MEDIA[template];
+}
+
+function clockLabel(data) {
+  const { design, theme } = clockData(data);
+  return CLOCK_DESIGNS[design] + ', ' + CLOCK_THEMES[theme];
+}
+
 function label(row) {
   // Kutlamada üst başlık hep aynıdır; satırı isim ayırt eder.
   if (row.template === 'kutlama' && row.data?.name) return (row.title?.trim() || 'Tebrikler') + ': ' + row.data.name;
-  return row.kind === 'fixed' ? FIXED_NAMES[row.fixed_key] : row.title?.trim() || TEMPLATES[row.template] || 'Özel slayt';
+  return isFixed(row.fixed_key) ? FIXED_NAMES[row.fixed_key] : row.title?.trim() || TEMPLATES[row.template] || 'Özel slayt';
 }
 
 function durationLabel(row) {
@@ -110,6 +131,7 @@ function showLogin() {
   dirty = false;
   closeScreen();
   clearSlides();
+  clearPreview();
   if (!busy) clearMedia();
   startPlane();
 }
@@ -219,7 +241,7 @@ async function navigate(destination, slide) {
       } catch {
         throw new Error('Sihirbaz açılamadı. Slaytlar okunamadı. Bağlantını kontrol edip tekrar dene.');
       }
-      if (slide && !rows.some(row => row.id === slide.id)) throw new Error('Bu slayt artık yayında değil.');
+      if (slide && !rows.some(row => row.id === slide.id)) throw new Error('Bu slayt artık listede yok.');
       startWizard(slide ? rows.find(row => row.id === slide.id) : null);
     });
     form.inert = false;
@@ -284,7 +306,29 @@ function scaleScene(box) {
   if (scene && box.clientWidth) scene.style.transform = 'scale(' + box.clientWidth / 1920 + ')';
 }
 
-function releaseVideos(node) {
+// Saatin zamanlayıcısı kutusuyla birlikte kapanır.
+const clocks = new WeakMap();
+
+function clockScene(data, start = false) {
+  const clock = createClock(data, { live: false });
+  clocks.set(clock.node, clock);
+  if (start) clock.start();
+  return clock.node;
+}
+
+function fixedScene(row, url) {
+  if (row.fixed_key === 'clock') return clockScene(row.data);
+  const scene = element('article'), video = row.fixed_key === 'video', media = element(video ? 'video' : 'img');
+  scene.className = 'fixed-scene';
+  if (video) Object.assign(media, { muted: true, playsInline: true });
+  else media.alt = '';
+  media.src = url || fixedFiles[row.fixed_key];
+  scene.append(media);
+  return scene;
+}
+
+function releaseScene(node) {
+  for (const scene of node.children) clocks.get(scene)?.dispose();
   for (const video of node.querySelectorAll('video')) {
     video.pause();
     video.removeAttribute('src');
@@ -295,7 +339,7 @@ function releaseVideos(node) {
 function clearSlides() {
   for (const { box } of thumbs.values()) {
     thumbSizes.unobserve(box);
-    releaseVideos(box);
+    releaseScene(box);
   }
   thumbs.clear();
   $('slide-list').replaceChildren();
@@ -308,19 +352,19 @@ function buildThumb(row) {
   box.setAttribute('aria-hidden', 'true');
   box.inert = true;
   try {
-    const scene = row.kind === 'fixed' ? drawFixed(row.fixed_key)
+    const scene = row.kind === 'fixed' ? fixedScene(row, mediaUrl(row.media_path))
       : render(row, mediaUrl(row.media_path), row.template === 'galeri' ? [...mediaPaths({ data: row.data })].map(mediaUrl) : []);
     for (const video of scene.querySelectorAll('video')) {
       // Yalnız ilk kare: oynatma yok, dosyanın tamamı indirilmez.
       video.autoplay = false;
       video.muted = true;
       video.preload = 'metadata';
-      video.src = video.getAttribute('src') + (row.fixed_key === 'video' ? '#t=3' : '#t=0.1');
+      video.src = video.getAttribute('src') + (row.fixed_key === 'video' && !row.media_path ? '#t=3' : '#t=0.1');
     }
     for (const image of scene.querySelectorAll('img')) image.loading = 'lazy';
     box.append(scene);
   } catch {
-    box.textContent = TEMPLATES[row.template] || 'Slayt';
+    box.textContent = label(row);
   }
   thumbSizes.observe(box);
   return box;
@@ -332,19 +376,21 @@ function thumbOf(row) {
   if (known?.key === key) return known.box;
   if (known) {
     thumbSizes.unobserve(known.box);
-    releaseVideos(known.box);
+    releaseScene(known.box);
   }
   const box = buildThumb(row);
   thumbs.set(row.id, { key, box });
   return box;
 }
 
+const LAST_SLIDE = 'Son kalan slayt silinemez. Silmek için önce yeni bir slayt ekle.';
+
 function drawSlides() {
   const ids = new Set(rows.map(row => row.id));
   for (const [id, { box }] of thumbs) {
     if (ids.has(id)) continue;
     thumbSizes.unobserve(box);
-    releaseVideos(box);
+    releaseScene(box);
     thumbs.delete(id);
   }
   $('slide-list').replaceChildren(...rows.map((row, index) => {
@@ -367,7 +413,7 @@ function drawSlides() {
     const state = element('p');
     state.className = 'slide-state';
     state.append(badge, until);
-    const meta = element('p', [row.kind === 'fixed' ? 'Sabit slayt' : TEMPLATES[row.template] || 'Özel slayt',
+    const meta = element('p', [row.kind === 'fixed' ? 'Hazır slayt' : TEMPLATES[row.template] || 'Özel slayt',
       durationLabel(row)].join(' · '));
     meta.className = 'hint';
     info.append(element('h2', label(row)), meta, state);
@@ -387,9 +433,15 @@ function drawSlides() {
 
     action('Yukarı', () => moveSlide(row.id, -1), index === 0);
     action('Aşağı', () => moveSlide(row.id, 1), index === rows.length - 1);
-    if (row.kind === 'custom') {
-      action('Düzenle', () => navigate('wizard', row));
-      action('Sil', () => deleteSlide(row)).className = 'danger';
+    action('Düzenle', () => navigate('wizard', row));
+    const remove = action('Sil', () => deleteSlide(row), rows.length === 1);
+    remove.className = 'danger';
+    if (remove.disabled) {
+      const reason = element('p', LAST_SLIDE);
+      reason.className = 'hint';
+      reason.id = 'last-slide';
+      remove.setAttribute('aria-describedby', reason.id);
+      info.append(reason);
     }
     li.append(handle, number, thumbOf(row), info, actions);
     return li;
@@ -608,7 +660,7 @@ async function dropSlide(id, afterId) {
 }
 
 async function removeSlide(id) {
-  return dataOf(await supabase.from('slides').delete().eq('id', id).eq('kind', 'custom')
+  return dataOf(await supabase.from('slides').delete().eq('id', id)
     .select('id,media_path,data').maybeSingle(), 'Slayt silinemedi.');
 }
 
@@ -635,8 +687,22 @@ async function removeUnusedFiles(paths, unconfirmed) {
 }
 
 async function deleteSlide(row) {
-  if (busy || !confirm('“' + label(row) + '” slaytı silinsin mi?')) return;
+  if (busy || !confirm('“' + label(row) + '” slaytı silinsin mi?' +
+    (row.kind === 'fixed' ? ' İstersen sonra Yeni Slayt bölümünden tekrar ekleyebilirsin.' : ''))) return;
   await operate('panel-status', 'Slayt siliniyor…', async () => {
+    // Liste başka bir oturumda kısalmış olabilir; ekran boş kalmasın.
+    const fresh = await readRows();
+    if (fresh.length === 1 && fresh[0].id === row.id) {
+      rows = fresh;
+      drawSlides();
+      throw new Error(LAST_SLIDE);
+    }
+    const shown = fresh.find(item => item.id === row.id);
+    if (shown && shown.updated_at !== row.updated_at) {
+      rows = fresh;
+      drawSlides();
+      throw new Error('Bu slayt başka bir oturumda değişti. Son hâline bakıp tekrar dene.');
+    }
     const deleted = await removeSlide(row.id);
     if (!deleted) throw new Error('Slayt bulunamadı. Listeyi yenileyip tekrar dene.');
     const warning = await log('slayt sildi', "'" + label(row) + "'") + await removeUnusedFiles(mediaPaths(deleted));
@@ -666,29 +732,81 @@ async function loadHistory() {
 for (const [name, hint, keys] of groups) {
   const group = element('fieldset');
   group.className = 'template-group';
+  group.dataset.fixed = keys.some(isFixed);
   const legend = element('legend', name);
   legend.append(element('small', hint));
   const options = element('div');
   options.className = 'template-options';
-  for (const value of keys.filter(key => Object.hasOwn(TEMPLATES, key))) {
+  for (const value of keys) {
     const card = element('label');
     const input = element('input');
     Object.assign(input, { type: 'radio', name: 'template', value });
     const tile = element('span');
     tile.className = 'template-tile';
-    const caption = element('span', TEMPLATES[value]);
+    const caption = element('span', value === 'clock' ? 'Saat' : TEMPLATES[value] || FIXED_NAMES[value]);
     caption.className = 'template-name';
     tile.append(drawTemplate(value), caption, element('small', describe[value]));
     card.append(input, tile);
     options.append(card);
     input.addEventListener('change', () => {
-      $('textPos').value = slideStyle(null, value).textPos;
+      if (!isFixed(value)) $('textPos').value = slideStyle(null, value).textPos;
+      // Hazır slayta uymayan dosya taşınmaz: videoya yalnız video, afişe yalnız görsel.
+      if (file && isFixed(value) && fileMode(value) !== 'none' && !fileTypes(value).includes(file.type)) clearMedia(false);
+      if ($('duration').value === String(usualDuration)) $('duration').value = FIXED_DURATION[value] || 10;
+      usualDuration = FIXED_DURATION[value] || 10;
       showFields();
       updatePreview();
     });
   }
   group.append(legend, options);
   $('template-options').append(group);
+}
+
+for (const [value, name] of Object.entries(CLOCK_DESIGNS)) {
+  const card = element('label'), input = element('input'), tile = element('span'), box = element('span'), text = element('span');
+  Object.assign(input, { type: 'radio', name: 'clock-design', value });
+  tile.className = 'design-tile';
+  box.className = 'thumb';
+  box.setAttribute('aria-hidden', 'true');
+  text.append(element('b', name), element('small', designHints[value]));
+  tile.append(box, text);
+  card.append(input, tile);
+  $('clock-designs').append(card);
+  input.addEventListener('change', updatePreview);
+  thumbSizes.observe(box);
+}
+for (const [value, name] of Object.entries(CLOCK_THEMES)) {
+  const card = element('label'), input = element('input');
+  Object.assign(input, { type: 'radio', name: 'clock-theme', value });
+  input.addEventListener('change', updatePreview);
+  card.append(input, element('span', name));
+  $('clock-themes').append(card);
+}
+
+function fillClock(data) {
+  radio('clock-design', data.design);
+  radio('clock-theme', data.theme);
+  $('clock-label').value = data.label;
+  $('clock-target').value = data.target;
+}
+
+$('clock-reset').addEventListener('click', () => {
+  fillClock(CLOCK_DEFAULTS);
+  clearErrors();
+  updatePreview();
+});
+
+// Seçenekler, yazılan sayaç ve renkle birlikte gerçek küçük saatlerdir.
+function drawDesigns(data) {
+  const key = data && JSON.stringify([data.theme, data.label, data.target]);
+  if (designKey === key) return;
+  designKey = key;
+  for (const input of $('clock-designs').querySelectorAll('input')) {
+    const box = input.parentNode.querySelector('.thumb');
+    releaseScene(box);
+    box.replaceChildren(...data ? [clockScene({ ...data, design: input.value })] : []);
+    scaleScene(box);
+  }
 }
 
 for (const [key, preset] of Object.entries(PRESETS)) {
@@ -720,8 +838,9 @@ function clearMedia(clearInput = true) {
 }
 
 function clearPreview() {
-  releaseVideos($('preview'));
+  releaseScene($('preview'));
   $('preview').replaceChildren();
+  drawDesigns();
   sizeCheck++;
   setNote('size-note', '');
 }
@@ -731,7 +850,7 @@ function chosenTemplate() {
 }
 
 function usesSingleMedia(template) {
-  return ['required', 'optional'].includes(TEMPLATE_MEDIA[template]);
+  return ['required', 'optional'].includes(fileMode(template));
 }
 
 // datetime-local yerel saattir; veritabanına ISO yazılır.
@@ -764,13 +883,16 @@ function startWizard(slide) {
   clearPreview();
   $('wizard-form').reset();
   mediaRemoved = false;
-  const template = Object.hasOwn(TEMPLATES, slide?.template) ? slide.template : 'kutu';
+  const fixed = slide?.kind === 'fixed';
+  const template = fixed ? slide.fixed_key : Object.hasOwn(TEMPLATES, slide?.template) ? slide.template : 'kutu';
+  showTemplates(slide);
   radio('template', template);
-  const style = slideStyle(slide?.style, template);
+  const style = slideStyle(slide?.style, fixed ? 'kutu' : template);
   for (const key of styleFields) $(key).value = style[key];
   const data = slide?.data && typeof slide.data === 'object' ? slide.data : {};
   $('title').value = slide?.title || '';
   $('body').value = slide?.body || '';
+  fillClock(clockData(template === 'clock' ? data : null));
   for (const key of ['date', 'time', 'place', 'target', 'number', 'name']) $(key).value = data[key] ?? '';
   $('program-list').replaceChildren();
   const items = Array.isArray(data.items) && data.items.length ? data.items : [{}, {}, {}];
@@ -778,7 +900,8 @@ function startWizard(slide) {
   // Var olan görsel, galeriye geçilirse ilk kare olur.
   gallery = (Array.isArray(data.media) ? data.media : slide?.media_type === 'image' && slide.media_path ? [slide.media_path] : [])
     .slice(0, 4).map(path => ({ path }));
-  $('duration').value = validDuration(slide?.duration_s) ? slide.duration_s : 10;
+  usualDuration = FIXED_DURATION[template] || 10;
+  $('duration').value = validDuration(slide?.duration_s) ? slide.duration_s : usualDuration;
   $('starts').value = toLocal(slide?.starts_at);
   $('ends').value = toLocal(slide?.ends_at);
   radio('start', $('starts').value ? 'date' : 'now');
@@ -791,7 +914,23 @@ function startWizard(slide) {
   drawGallery();
   showFields();
   showDates();
-  showStep(0);
+  // Hazır slaytın türü değişmez; düzenleme doğrudan içerikten başlar.
+  showStep(fixed ? 1 : 0);
+}
+
+function showTemplates(slide) {
+  const fixed = slide?.kind === 'fixed';
+  $('template-note').hidden = !fixed;
+  for (const group of $('template-options').children) {
+    group.hidden = !!slide && (group.dataset.fixed === 'true') !== fixed;
+    if (group.dataset.fixed !== 'true') continue;
+    for (const input of group.querySelectorAll('input')) {
+      const listed = rows.some(row => row.fixed_key === input.value);
+      input.disabled = !slide && listed;
+      input.parentNode.hidden = fixed && input.value !== slide.fixed_key;
+      input.parentNode.querySelector('small').textContent = input.disabled ? 'Zaten listede' : describe[input.value];
+    }
+  }
 }
 
 function programRows() {
@@ -855,35 +994,51 @@ function dataOfTemplate(template) {
 }
 
 function draft() {
-  const template = chosenTemplate(), mode = TEMPLATE_MEDIA[template];
+  const template = chosenTemplate(), mode = fileMode(template), fixed = isFixed(template);
   const kept = mode === 'optional' && mediaRemoved ? null : edited;
-  const data = dataOfTemplate(template);
+  const data = fixed ? (template === 'clock' ? {
+    design: radio('clock-design'), theme: radio('clock-theme'), label: $('clock-label').value.trim(), target: $('clock-target').value,
+  } : {}) : dataOfTemplate(template);
   const single = usesSingleMedia(template);
   const mediaType = mode === 'multi' ? 'image' : !single ? null : file ? file.type.split('/')[0] : kept?.media_path && kept.media_type || null;
-  return {
-    template, media_type: mediaType,
-    media_path: mode === 'multi' ? data.media[0] || null : single ? kept?.media_path || null : null,
-    duration_s: mediaType === 'video' ? null : $('duration').valueAsNumber,
+  const content = fixed ? { kind: 'fixed', fixed_key: template, template: null, style: {}, title: null, body: null } : {
+    kind: 'custom', template,
     style: slideStyle(Object.fromEntries(styleFields.map(key => [key, key === 'radius' ? $(key).valueAsNumber : $(key).value])), template),
     title: $('title').value.trim(), body: template === 'program' ? '' : $('body').value.trim(),
+  };
+  return {
+    ...content, media_type: mediaType,
+    media_path: mode === 'multi' ? data.media[0] || null : single ? kept?.media_path || null : null,
+    duration_s: mediaType === 'video' || template === 'video' ? null : $('duration').valueAsNumber,
     data,
     starts_at: radio('start') === 'date' ? toIso('starts', edited?.starts_at) : null,
     ends_at: radio('end') === 'date' ? toIso('ends', edited?.ends_at) : null,
   };
 }
 
+function fileTypes(template) {
+  return template === 'video' ? videoTypes : template === 'poster' ? imageTypes : Object.keys(formats);
+}
+
 function showFields() {
-  const template = chosenTemplate(), mode = TEMPLATE_MEDIA[template];
+  const template = chosenTemplate(), mode = fileMode(template), fixed = isFixed(template);
   const [caption, required, , hint] = titleField[template] || ['Başlık', false];
   $('media-field').hidden = !usesSingleMedia(template);
-  $('media-label').textContent = 'Görsel veya video' + (mode === 'optional' ? ' (isteğe bağlı)' : '');
+  $('media-label').textContent = fixed ? FIXED_NAMES[template] : 'Görsel veya video' + (mode === 'optional' ? ' (isteğe bağlı)' : '');
+  $('media').accept = fileTypes(template).join();
+  $('media-help').textContent = 'En fazla 50 MB. ' + (template === 'video' ? 'MP4 veya WebM.' : template === 'poster' ? 'JPEG, PNG, WebP veya GIF.' : 'JPEG, PNG, WebP, GIF, MP4 veya WebM.');
+  $('content-title').textContent = template === 'clock' ? 'Saatin tasarımı ve sayacı' : fixed ? 'Gösterilecek ' + (template === 'video' ? 'video' : 'görsel') : 'İçerik';
+  $('clock-field').hidden = template !== 'clock';
+  $('title-field').hidden = fixed;
+  stepButtons[APPEARANCE_STEP].disabled = fixed;
+  stepButtons[APPEARANCE_STEP].title = fixed ? 'Hazır slaytta bu adım gerekmez' : '';
   $('gallery-field').hidden = mode !== 'multi';
   $('event-field').hidden = template !== 'etkinlik';
   $('target-field').hidden = template !== 'gerisayim';
   $('number-field').hidden = template !== 'sayi';
   $('name-field').hidden = template !== 'kutlama';
   $('program-field').hidden = template !== 'program';
-  $('body-field').hidden = template === 'program';
+  $('body-field').hidden = fixed || template === 'program';
   $('title-label').textContent = caption;
   if (!required) $('title-label').append(' ', element('small', 'isteğe bağlı'));
   $('title').required = required;
@@ -893,24 +1048,26 @@ function showFields() {
 }
 
 function showMedia() {
-  const slide = draft(), single = usesSingleMedia(slide.template);
+  const slide = draft(), template = chosenTemplate(), single = usesSingleMedia(template), site = fixedFiles[template];
   const path = file ? null : single ? slide.media_path : null;
-  const url = file ? objectUrl : mediaUrl(path);
+  const url = file ? objectUrl : mediaUrl(path) || site, video = template === 'video' || slide.media_type === 'video';
   const thumb = $('media-thumb');
-  releaseVideos(thumb);
+  releaseScene(thumb);
   thumb.replaceChildren();
   if (url && single) {
-    const node = element(slide.media_type === 'video' ? 'video' : 'img');
-    if (slide.media_type === 'video') {
+    const node = element(video ? 'video' : 'img');
+    if (video) {
       node.muted = true;
       node.preload = 'metadata';
     } else node.alt = '';
-    node.src = url + (slide.media_type === 'video' ? '#t=0.1' : '');
+    node.src = url + (!video ? '' : url === site ? '#t=3' : '#t=0.1');
     thumb.append(node);
   }
-  $('media-name').textContent = file?.name || (path ? 'Mevcut medya kullanılacak.' : 'Henüz dosya seçilmedi.');
-  $('media-button').textContent = file || path ? 'Değiştir' : 'Dosya seç';
-  $('media-remove').hidden = !(file || path) || TEMPLATE_MEDIA[slide.template] !== 'optional';
+  $('media-name').textContent = file?.name || (site ? (path ? 'Senin yüklediğin dosya gösteriliyor.' : 'Sitedeki asıl dosya gösteriliyor.')
+    : path ? 'Mevcut medya kullanılacak.' : 'Henüz dosya seçilmedi.');
+  $('media-button').textContent = site ? (template === 'video' ? 'Başka video seç' : 'Başka görsel seç') : file || path ? 'Değiştir' : 'Dosya seç';
+  $('media-remove').textContent = site ? 'Sitedeki asıl dosyaya dön' : 'Kaldır';
+  $('media-remove').hidden = !(file || path) || fileMode(template) !== 'optional';
 }
 
 function fileProblem(chosen, imagesOnly) {
@@ -921,11 +1078,16 @@ function fileProblem(chosen, imagesOnly) {
   return '';
 }
 
+function wrongKind(chosen, template) {
+  if (fileTypes(template).includes(chosen.type)) return '';
+  return template === 'video' ? 'Buraya yalnız video konur. MP4 veya WebM seç.' : 'Buraya yalnız görsel konur. JPEG, PNG, WebP veya GIF seç.';
+}
+
 $('media').addEventListener('change', () => {
   const chosen = $('media').files[0];
   // Seçim penceresi iptal edilirse önceki dosya kalır.
   if (!chosen) return;
-  const problem = fileProblem(chosen, false);
+  const problem = fileProblem(chosen, false) || wrongKind(chosen, chosenTemplate());
   if (!problem) {
     clearMedia(false);
     file = chosen;
@@ -1019,7 +1181,8 @@ function setNote(id, message) {
   if ($(id).textContent !== message) $(id).textContent = message;
 }
 
-function pastNote({ template, data }) {
+function pastNote({ template, fixed_key, data }) {
+  if (fixed_key === 'clock' && data.target && new Date(data.target) <= Date.now()) return 'Hedef tarih geçmiş. Ekranda sayaç yerine sürenin bittiği yazacak.';
   if (template === 'gerisayim' && data.target && new Date(data.target) <= Date.now()) return 'Hedef tarih geçmiş. Ekranda “Başladı” yazacak.';
   if (template === 'etkinlik' && data.date && new Date(data.date + 'T23:59:59') < Date.now()) return 'Etkinlik tarihi geçmiş. Tarihi kontrol et.';
   return '';
@@ -1044,28 +1207,29 @@ function checkTextSize(slide, scene) {
 }
 
 function updatePreview() {
-  const slide = draft();
-  $('radius-value').textContent = slide.style.radius + ' px';
-  for (const button of $('presets').children) {
+  const slide = draft(), fixed = slide.kind === 'fixed';
+  $('radius-value').textContent = (slide.style.radius ?? $('radius').value) + ' px';
+  if (!fixed) for (const button of $('presets').children) {
     const preset = PRESETS[button.dataset.preset];
     button.setAttribute('aria-pressed', String(['bg', 'accent', 'text'].every(key => preset[key].toLowerCase() === slide.style[key].toLowerCase())));
   }
-  const isVideo = slide.media_type === 'video';
+  const isVideo = slide.duration_s === null;
   $('duration-field').hidden = isVideo;
   $('video-duration').hidden = !isVideo;
   const noMedia = TEMPLATE_MEDIA[slide.template] === 'required' && !file && !slide.media_path;
-  const missing = validData(slide.template, slide.data) || (titleField[slide.template]?.[1] && !slide.title);
-  setNote('preview-note', noMedia ? 'Seçeceğin görsel veya video koyu alanda görünecek.' : missing ? 'Eksik alanlar şimdilik soluk ya da boş görünüyor.' : '');
+  const missing = (fixed ? validFixed(slide.fixed_key, slide.data, slide.media_type) : validData(slide.template, slide.data)) || (titleField[slide.template]?.[1] && !slide.title);
+  setNote('preview-note', noMedia ? 'Seçeceğin görsel veya video koyu alanda görünecek.' : missing ? (fixed ? 'Eksik alanların yerinde şimdilik varsayılan görünüyor.' : 'Eksik alanlar şimdilik soluk ya da boş görünüyor.') : '');
   setNote('past-note', pastNote(slide));
-  const url = usesSingleMedia(slide.template) ? (file ? objectUrl : mediaUrl(slide.media_path)) : '';
+  drawDesigns(slide.fixed_key === 'clock' ? slide.data : undefined);
+  const url = usesSingleMedia(chosenTemplate()) ? (file ? objectUrl : mediaUrl(slide.media_path)) : '';
   const urls = slide.template === 'galeri' ? gallery.map(item => item.url || mediaUrl(item.path)) : [];
-  const key = JSON.stringify([slide.style, slide.template, slide.title, slide.body, slide.data, slide.media_type, url, urls]);
+  const key = JSON.stringify([slide.style, slide.fixed_key, slide.template, slide.title, slide.body, slide.data, slide.media_type, url, urls]);
   if (previewKey === key) return;
-  const scene = render(slide, url, urls);
+  const scene = slide.fixed_key === 'clock' ? clockScene(slide.data, true) : fixed ? fixedScene(slide, url) : render(slide, url, urls);
   const previous = $('preview').querySelector('video');
   let previewVideo = scene.querySelector('video');
   if (previewVideo) {
-    if (previous?.getAttribute('src') === url) {
+    if (previous && previous.getAttribute('src') === previewVideo.getAttribute('src')) {
       previous.style.cssText = previewVideo.style.cssText;
       previewVideo.removeAttribute('src');
       previewVideo.replaceWith(previous);
@@ -1073,12 +1237,14 @@ function updatePreview() {
     }
     previewVideo.loop = true;
   }
-  if (previous && previous !== previewVideo) releaseVideos($('preview'));
+  if (!previous || previous !== previewVideo) releaseScene($('preview'));
   $('preview').replaceChildren(scene);
   previewVideo?.play().catch(() => {});
   previewKey = key;
   scaleScene($('preview'));
-  checkTextSize(slide, scene);
+  if (!fixed) return checkTextSize(slide, scene);
+  sizeCheck++;
+  setNote('size-note', '');
 }
 
 new ResizeObserver(() => scaleScene($('preview'))).observe($('preview'));
@@ -1115,7 +1281,13 @@ function dateProblem(id) {
 function findProblems(index, slide) {
   const problems = [];
   const add = (id, message, control) => message && problems.push([id, message, control]);
-  if (index === 1) {
+  if (index === 1 && slide.kind === 'fixed') {
+    const clock = slide.fixed_key === 'clock';
+    if (clock && !slide.data.label) add('clock-label', 'Sayaç yazısını yaz.');
+    if (clock) add('clock-target', dateProblem('clock-target') || (validData('gerisayim', slide.data) && 'Sayacın hedef tarih ve saatini seç.'));
+    const wrong = validFixed(slide.fixed_key, slide.data, slide.media_type);
+    if (!problems.length) add(clock ? 'clock-label' : 'media', wrong);
+  } else if (index === 1) {
     const mode = TEMPLATE_MEDIA[slide.template];
     if (mode === 'required' && !file && !slide.media_path) add('media', 'Bu şablon için bir görsel veya video seç.');
     const [, required, message] = titleField[slide.template] || [];
@@ -1136,7 +1308,7 @@ function findProblems(index, slide) {
     }
   }
   if (index === 3) {
-    if (slide.media_type !== 'video' && !validDuration(slide.duration_s)) add('duration', 'Süreyi 3–600 arasında tam saniye olarak gir.');
+    if (slide.duration_s !== null && !validDuration(slide.duration_s)) add('duration', 'Süreyi 3–600 arasında tam saniye olarak gir.');
     if (radio('start') === 'date') add('starts', dateProblem('starts') || (slide.starts_at ? '' : 'Başlangıç tarihini ve saatini seç.'));
     if (radio('end') === 'date') {
       add('ends', dateProblem('ends') || (!slide.ends_at ? 'Bitiş tarihini ve saatini seç.'
@@ -1179,7 +1351,9 @@ function showStep(index) {
     const slide = draft();
     const after = $('after').selectedOptions[0]?.textContent;
     $('summary').replaceChildren(...[
-      ['Slayt', label(slide)], ['Şablon', TEMPLATES[slide.template]],
+      ['Slayt', label(slide)], ['Şablon', TEMPLATES[slide.template] || 'Hazır slayt'],
+      ...slide.fixed_key === 'clock' ? [['Tasarım', clockLabel(slide.data)], ['Sayaç', slide.data.label + ' · ' + longDate.format(new Date(slide.data.target))]]
+        : slide.fixed_key ? [['Dosya', file?.name || (slide.media_path ? 'Senin yüklediğin dosya' : 'Sitedeki asıl dosya')]] : [],
       ['Süre', durationLabel(slide)], ['Sıra', $('after').value ? after + ' sonrasında' : after],
       ['Yayın', scheduleLabel(slide)],
     ].flatMap(([name, value]) => [element('dt', name), element('dd', value)]));
@@ -1187,8 +1361,13 @@ function showStep(index) {
   steps[step].querySelector('h2').focus();
 }
 
+function nextStep(direction) {
+  const next = step + direction;
+  return stepButtons[next].disabled ? next + direction : next;
+}
+
 $('back').addEventListener('click', () => {
-  if (!busy) showStep(step - 1);
+  if (!busy) showStep(nextStep(-1));
 });
 
 stepButtons.forEach((button, index) => button.addEventListener('click', () => {
@@ -1203,7 +1382,7 @@ $('wizard-form').addEventListener('submit', async event => {
   if (busy) return;
   const slide = draft();
   if (step < LAST_STEP) {
-    if (stepIsValid(step, slide)) showStep(step + 1);
+    if (stepIsValid(step, slide)) showStep(nextStep(1));
     return;
   }
   // Beklerken bitiş saati geçmiş olabilir; son kez bütün adımlara bak.
@@ -1213,7 +1392,7 @@ $('wizard-form').addEventListener('submit', async event => {
 
 async function publish(slide) {
   const afterId = $('after').value;
-  const chosen = usesSingleMedia(slide.template) ? file : null;
+  const chosen = usesSingleMedia(chosenTemplate()) ? file : null;
   const pictures = slide.template === 'galeri' ? [...gallery] : [];
   const files = chosen ? [chosen] : pictures.map(item => item.file).filter(Boolean);
   let warning = '';
@@ -1250,23 +1429,25 @@ async function publish(slide) {
       if (afterId && after < 0) throw new Error('Seçilen sıra değişti. Slaytı yeniden açıp sıra seç.');
       const anchor = order[after];
       const position = 1 + fresh.reduce((max, row) => Math.max(max, row.position), 0);
-      const row = { ...slide, updated_by: 'Panel' };
+      const { kind, ...fields } = slide, row = { ...fields, updated_by: 'Panel' };
       if (!edited) {
+        const twice = '“' + label(slide) + '” az önce başka bir oturumda eklendi. Slaytlar listesinden düzenleyebilirsin.';
+        if (kind === 'fixed' && fresh.some(item => item.fixed_key === slide.fixed_key)) throw new Error(twice);
         insertAttempted = true;
-        dataOf(await supabase.from('slides').insert({ ...row, id, kind: 'custom', position, created_by: 'Panel' }),
-          'Slayt eklenemedi. Tekrar dene.');
+        const added = await supabase.from('slides').insert({ ...row, id, kind, position, created_by: 'Panel' });
+        // 23505: aynı hazır slayt tam bu arada eklendi.
+        dataOf(added, kind === 'fixed' && added.error?.code === '23505' ? twice : 'Slayt eklenemedi. Tekrar dene.');
       }
       order.splice(after + 1, 0, previous || { id, position });
       orderChanges = await writeOrder(order);
       if (previous) {
-        const change = supabase.from('slides').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id).eq('kind', 'custom');
-        const lastMove = orderChanges.findLast(move => move.id === id);
-        const updatedAt = lastMove ? lastMove.updatedAt : previous.updated_at;
+        const change = supabase.from('slides').update({ ...row, updated_at: new Date().toISOString() }).eq('id', id).eq('kind', kind);
+        const updatedAt = previous.updated_at; // sıra değişikliği bu değeri değiştirmez; arada içerik değiştiyse kayıt reddedilir
         const check = updatedAt ? change.eq('updated_at', updatedAt) : change.is('updated_at', null);
         const saved = dataOf(await check.select('id').maybeSingle(), 'Slayt güncellenemedi.');
         if (!saved) throw new Error('Slayt başka bir oturumda değişti. Slaytlar menüsünden tekrar aç.');
       }
-      const detail = "'" + label(slide) + "' · " + slide.template + ' · ' + durationLabel(slide) +
+      const detail = "'" + label(slide) + "' · " + (kind === 'fixed' ? 'hazır slayt' + (slide.fixed_key === 'clock' ? ' · ' + clockLabel(slide.data) : '') : slide.template) + ' · ' + durationLabel(slide) +
         ' · ' + (anchor ? label(anchor) + ' sonrasında' : 'listenin başında') +
         (slide.starts_at || slide.ends_at ? ' · ' + scheduleLabel(slide) : '');
       warning += await log(edited ? 'slayt düzenledi' : 'slayt ekledi', detail);

@@ -74,6 +74,39 @@ export function validData(template, data) {
   return '';
 }
 
+// Hazır slaytlar: panelden düzenlenir, silinir ve yeniden eklenir. Her birinden en çok bir tane olur.
+export const CLOCK_DESIGNS = Object.freeze({
+  rota: 'Uçuş rotası',
+  tabela: 'Kalkış tabelası',
+  kokpit: 'Kokpit göstergesi',
+});
+export const CLOCK_THEMES = Object.freeze({ acik: 'Açık', koyu: 'Lacivert' });
+export const FIXED_DURATION = Object.freeze({ video: null, clock: 30, poster: 15 });
+export const CLOCK_DEFAULTS = Object.freeze({ design: 'rota', theme: 'acik', label: "YKS'ye", target: '2027-06-19T10:15' });
+
+// Eksik ya da bozuk alan varsayılana döner: saat her durumda çizilebilir.
+export function clockData(data) {
+  const d = data && typeof data === 'object' && !Array.isArray(data) ? data : {};
+  return {
+    design: typeof d.design === 'string' && Object.hasOwn(CLOCK_DESIGNS, d.design) ? d.design : CLOCK_DEFAULTS.design,
+    theme: typeof d.theme === 'string' && Object.hasOwn(CLOCK_THEMES, d.theme) ? d.theme : CLOCK_DEFAULTS.theme,
+    label: filled(d.label) ? d.label.trim().slice(0, 24) : CLOCK_DEFAULTS.label,
+    target: validData('gerisayim', d) ? CLOCK_DEFAULTS.target : d.target,
+  };
+}
+
+// Panelin kaydetmeden önceki denetimi: sorun varsa kısa mesaj, yoksa ''.
+export function validFixed(key, data, mediaType) {
+  if (key === 'video') return mediaType && mediaType !== 'video' ? 'Bu slayt için bir video seç.' : '';
+  if (key === 'poster') return mediaType && mediaType !== 'image' ? 'Afiş için bir görsel seç.' : '';
+  const d = data && typeof data === 'object' ? data : {};
+  if (!Object.hasOwn(CLOCK_DESIGNS, d.design ?? '')) return 'Saat tasarımını seç.';
+  if (!Object.hasOwn(CLOCK_THEMES, d.theme ?? '')) return 'Saat rengini seç.';
+  if (!filled(d.label)) return 'Sayaç yazısını yaz.';
+  if (d.label.trim().length > 24) return 'Sayaç yazısı en çok 24 karakter olabilir.';
+  return validData('gerisayim', d) ? 'Sayacın hedef tarih ve saatini seç.' : '';
+}
+
 export function isActive(row, now = Date.now()) {
   if (!row || typeof row !== 'object') return false;
   const time = value => typeof value === 'string' || value instanceof Date ? new Date(value).getTime() : NaN;
@@ -109,7 +142,10 @@ export function buildPlaylist(rows, now) {
     seen.add(key);
     return true;
   });
-  return playlist.length ? playlist : Object.keys(FIXED_NAMES).map((fixed_key, i) => ({
-    id: 'default-' + fixed_key, kind: 'fixed', fixed_key, position: i + 1, duration_s: [null, 30, 15][i],
+  if (playlist.length) return playlist;
+  // Hiç liste yoksa üç hazır slayt döner. Liste var ama o an yayında slayt yoksa silinenler geri gelmesin: yalnız saat kalır.
+  const listed = now !== undefined && buildPlaylist(rows).some(row => !row.id.startsWith('default-'));
+  return (listed ? ['clock'] : Object.keys(FIXED_NAMES)).map((fixed_key, i) => ({
+    id: 'default-' + fixed_key, kind: 'fixed', fixed_key, position: i + 1, duration_s: FIXED_DURATION[fixed_key],
   }));
 }

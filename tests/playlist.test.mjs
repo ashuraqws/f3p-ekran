@@ -89,7 +89,7 @@ assert.ok(isActive({}) && !isActive(null));
 const planned = { ...clock, id: 'planned', kind: 'custom', template: 'duyuru', starts_at: '2027-01-11T00:00:00Z' };
 assert.deepEqual(buildPlaylist([planned, poster], at), [poster]);
 assert.deepEqual(buildPlaylist([planned, poster]), [planned, poster]);
-assert.deepEqual(buildPlaylist([planned], at), defaults);
+assert.deepEqual(buildPlaylist([planned], at).map(row => row.fixed_key), ['clock']);
 
 // Bozuk satırlar hata fırlatmaz
 const junk = [undefined, 0, 'x', [], {}, { id: 1 }, custom('sayi', { data: 'x' }), custom('program', { data: { items: {} } }),
@@ -99,3 +99,22 @@ assert.deepEqual(buildPlaylist(junk, at), defaults);
 assert.deepEqual(buildPlaylist('x'), defaults);
 assert.ok(shown(custom('duyuru', { starts_at: 'dün', ends_at: 42, data: null })));
 console.log('Şablon, veri ve tarih testleri geçti.');
+
+// Hazır slaytlar
+{
+  const { clockData, validFixed, CLOCK_DEFAULTS } = await import('../js/playlist.js');
+  assert.deepEqual(clockData(null), { ...CLOCK_DEFAULTS });
+  assert.deepEqual(clockData({ design: 'constructor', theme: 5, label: ' ', target: '2027-02-30T10:00' }), { ...CLOCK_DEFAULTS });
+  assert.deepEqual(clockData({ design: 'kokpit', theme: 'koyu', label: ' Yarışmaya ', target: '2027-03-01T09:00' }), { design: 'kokpit', theme: 'koyu', label: 'Yarışmaya', target: '2027-03-01T09:00' });
+  assert.equal(validFixed('clock', { ...CLOCK_DEFAULTS }), '');
+  assert.notEqual(validFixed('clock', { ...CLOCK_DEFAULTS, label: '' }), '');
+  assert.notEqual(validFixed('clock', { ...CLOCK_DEFAULTS, target: '' }), '');
+  assert.equal(validFixed('video', {}, null), '');
+  assert.notEqual(validFixed('video', {}, 'image'), '');
+  assert.notEqual(validFixed('poster', {}, 'video'), '');
+  // Bütün slaytlar tarih dışındaysa silinen video ve afiş geri gelmez.
+  const gone = { id: 'n1', kind: 'custom', position: 1, template: 'duyuru', duration_s: 10, ends_at: '2020-01-01T00:00:00Z' };
+  assert.deepEqual(buildPlaylist([gone], Date.now()).map(row => row.fixed_key), ['clock']);
+  assert.deepEqual(buildPlaylist([], Date.now()).map(row => row.fixed_key), ['video', 'clock', 'poster']);
+  console.log('Hazır slayt testleri geçti.');
+}

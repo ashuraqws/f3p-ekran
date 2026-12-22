@@ -50,6 +50,8 @@ function violation(table, r) {
     return '';
   }
   if (table !== 'slides') return '';
+  if ((r.kind === 'fixed') !== (r.fixed_key !== null) || (r.fixed_key !== null && !['video', 'clock', 'poster'].includes(r.fixed_key))) return 'slides_fixed_key_check';
+  if (r.fixed_key !== null && db.slides.some(other => other.id !== r.id && other.fixed_key === r.fixed_key)) return 'slides_fixed_key_key';
   if (r.kind === 'custom' && !TEMPLATES.includes(r.template)) return 'slides_template_check';
   if (r.duration_s !== null && !(Number.isInteger(r.duration_s) && r.duration_s >= 3 && r.duration_s <= 600)) return 'slides_duration_s_check';
   if ((r.title || '').length > 1000 || (r.body || '').length > 3000) return 'length';
@@ -85,12 +87,12 @@ function rest(req, url, body, authed) {
   } else if (req.method === 'POST') {
     result = [].concat(body).map(value => table === 'slides' ? { ...row({}), ...value } : { id: db[table].length + 1, at: iso(0), detail: null, ...value });
     const bad = result.map(r => violation(table, r)).find(Boolean);
-    if (bad) return [400, { code: '23514', message: 'check: ' + bad }];
+    if (bad) return [400, { code: bad === 'slides_fixed_key_key' ? '23505' : '23514', message: 'check: ' + bad }];
     db[table].push(...result);
   } else if (req.method === 'PATCH') {
     const targets = db[table].filter(match);
     const bad = targets.map(r => violation(table, { ...r, ...body })).find(Boolean);
-    if (bad) return [400, { code: '23514', message: 'check: ' + bad }];
+    if (bad) return [400, { code: bad === 'slides_fixed_key_key' ? '23505' : '23514', message: 'check: ' + bad }];
     result = targets.map(r => Object.assign(r, body));
   } else if (req.method === 'DELETE') {
     result = db[table].filter(match);
