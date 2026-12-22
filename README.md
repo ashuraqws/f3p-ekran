@@ -9,8 +9,10 @@ Tam ekran için açıldıktan sonra **F11** tuşuna bas.
 Site dokunmadan kendi kendine döner:
 
 1. **F3P tanıtım videosu** (yaklaşık 2 dakika, sessiz)
-2. **Saat ve YKS geri sayımı** (30 saniye)
+2. **Uçuş rotası saati ve YKS geri sayımı** (30 saniye): uçak her dakika ekranı bir kez geçer
 3. **F3P afişi** (15 saniye)
+
+Panelden eklenen slaytlar da bu sıraya girer. Son dakika duyurusu varsa altta kırmızı bant açılır.
 
 Sonra başa döner. Ekranlar arasında kırmızı-lacivert çapraz perde geçişi var.
 
@@ -22,6 +24,10 @@ Sonra başa döner. Ekranlar arasında kırmızı-lacivert çapraz perde geçiş
 - `index.html`: sitenin tamamı
 - `media/f3p.mp4`: tanıtım videosu (sıkıştırılmış, sessiz)
 - `media/afis.jpg`: videonun sonundaki afiş
+- `js/`: şablonlar, slayt listesi, 3D uçak ve son dakika bandı
+- `admin/`: kontrol paneli
+- `supabase/`: veritabanı değişiklikleri
+- `tests/dev-server.mjs`: canlı veriye dokunmadan bilgisayarda deneme sunucusu (`node tests/dev-server.mjs`)
 
 ## Ayarlar
 Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi `index.html` içindeki `YKS` sabitinde tanımlıdır.
@@ -32,6 +38,9 @@ Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi
 
 Panele yalnız ortak şifreyle giriş yapılır. Slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir ve özel slaytları düzenleyip silebilirsin.
 
+- 11 şablon var: Kutu, Bant, Tam ekran, Yan yana, Galeri, Duyuru, Etkinlik, Geri sayım, Büyük sayı, Kutlama, Program.
+- Slayta başlangıç ve bitiş tarihi verilebilir; zamanı gelince kendiliğinden başlar ve kalkar.
+- **Son Dakika** sayfasındaki duyuru ekranda yaklaşık 1 dakika içinde görünür.
 - Dosya başına sınır **50 MB**. JPEG, PNG, WebP, GIF, MP4 ve WebM desteklenir.
 - Geçmiş, son 200 işlemin ne zaman yapıldığını ve ayrıntılarını gösterir.
 - Saat ve afiş süreleri artık Supabase'deki sabit slayt satırlarından okunur. Panelde sabit slaytların sırası değiştirilebilir.

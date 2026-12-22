@@ -4,15 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>F3P Panel</title>
-  <link rel="stylesheet" href="./admin.css?v=3">
-  <script type="module" src="./admin.js?v=5"></script>
+  <link rel="stylesheet" href="./admin.css?v=10">
+  <script type="module" src="./admin.js?v=10"></script>
 </head>
 <body>
   <main id="login" class="login">
+    <canvas id="login-plane" aria-hidden="true"></canvas>
     <form id="login-form" class="card">
-      <h1>F3P Panel</h1>
+      <p class="login-brand"><b>F3P</b> Model Uçak</p>
+      <h1>Okul Ekranı Paneli</h1>
       <label for="password">Şifre</label>
-      <input id="password" type="password" autocomplete="off" required>
+      <input id="password" type="password" autocomplete="off" aria-describedby="login-status" required>
       <button type="submit" class="primary" id="login-button" disabled>Giriş</button>
       <p id="login-status" class="status" role="status">Panel yükleniyor…</p>
     </form>
@@ -20,95 +22,289 @@
 
   <div id="panel" hidden>
     <header class="topbar">
-      <strong>F3P Panel</strong>
-      <button type="button" id="logout">Çıkış</button>
+      <p class="brand"><b>F3P</b> <span>Okul Ekranı</span></p>
+      <button type="button" id="logout" class="quiet">Çıkış</button>
     </header>
     <div class="layout">
       <nav aria-label="Panel menüsü">
-        <button type="button" data-page="slides" aria-controls="slides">Slaytlar</button>
-        <button type="button" data-page="wizard" aria-controls="wizard">Yeni Slayt</button>
-        <button type="button" data-page="history" aria-controls="history">Geçmiş</button>
+        <button type="button" data-page="slides" aria-controls="slides">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8"/></svg><span>Slaytlar</span></button>
+        <button type="button" data-page="wizard" aria-controls="wizard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 8.5v7M8.5 12h7"/></svg><span>Yeni Slayt</span></button>
+        <button type="button" data-page="breaking" aria-controls="breaking">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M3 15h18M7 17.5h10"/></svg><span>Son Dakika</span></button>
+        <button type="button" data-page="history" aria-controls="history">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg><span>Geçmiş</span></button>
       </nav>
       <main class="content">
         <p id="panel-status" class="status panel-status" role="status"></p>
+
         <section id="slides" aria-labelledby="slides-title">
           <div class="page-head">
-            <h1 id="slides-title" tabindex="-1">Slaytlar</h1>
-            <button type="button" id="new-slide" class="primary">Yeni Slayt</button>
+            <div>
+              <h1 id="slides-title" tabindex="-1">Slaytlar</h1>
+              <p id="slide-count" class="hint"></p>
+              <p id="drag-hint" class="hint" hidden>Sırayı değiştirmek için soldaki noktalardan tutup sürükle ya da Yukarı ve Aşağı düğmelerini kullan.</p>
+            </div>
+            <div class="page-actions">
+              <button type="button" id="open-screen">Ekran önizlemesi</button>
+              <button type="button" id="new-slide" class="primary">Yeni Slayt</button>
+            </div>
           </div>
           <ul id="slide-list" class="slide-list"></ul>
         </section>
 
         <section id="wizard" aria-labelledby="wizard-title" hidden>
           <h1 id="wizard-title" tabindex="-1">Yeni Slayt</h1>
-          <ol class="steps" aria-label="Yayınlama adımları">
-            <li>Medya</li><li>Şablon</li><li>Görünüm</li><li>Süre ve Sıra</li><li>Yayınla</li>
+          <ol id="steps" class="steps" aria-label="Yayınlama adımları">
+            <li><button type="button"><i aria-hidden="true">1</i><span>Şablon</span></button></li>
+            <li><button type="button"><i aria-hidden="true">2</i><span>İçerik</span></button></li>
+            <li><button type="button"><i aria-hidden="true">3</i><span>Görünüm</span></button></li>
+            <li><button type="button"><i aria-hidden="true">4</i><span>Süre, Sıra ve Tarih</span></button></li>
+            <li><button type="button"><i aria-hidden="true">5</i><span>Yayınla</span></button></li>
           </ol>
           <div class="wizard-layout">
             <form id="wizard-form" class="card" novalidate>
               <div class="step">
-                <h2 tabindex="-1">Medya</h2>
-                <label for="media">Görsel veya video seç</label>
-                <input type="file" id="media" aria-describedby="media-help media-name"
-                  accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm">
-                <p id="media-help" class="hint">En fazla 50 MB. JPEG, PNG, WebP, GIF, MP4 veya WebM. Medyasız devam etmek için sonraki adımda Duyuru’yu seçebilirsin.</p>
-                <p id="media-name" class="hint"></p>
+                <h2 tabindex="-1">Şablon seç</h2>
+                <div id="template-options"></div>
               </div>
+
               <div class="step" hidden>
-                <h2 tabindex="-1">Şablon</h2>
-                <fieldset>
-                  <legend>Slayt şablonunu seç</legend>
-                  <div id="template-options" class="template-options"></div>
+                <h2 tabindex="-1">İçerik</h2>
+
+                <div id="media-field" class="field">
+                  <span id="media-label" class="field-label">Görsel veya video</span>
+                  <div class="media-card">
+                    <div id="media-thumb" class="media-thumb" aria-hidden="true"></div>
+                    <div>
+                      <p id="media-name" class="media-name"></p>
+                      <div class="file-actions">
+                        <span class="file-button">
+                          <input type="file" id="media" aria-labelledby="media-label" aria-describedby="media-help media-name media-error"
+                            accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm">
+                          <label for="media" id="media-button">Dosya seç</label>
+                        </span>
+                        <button type="button" id="media-remove">Kaldır</button>
+                      </div>
+                    </div>
+                  </div>
+                  <p id="media-error" class="field-error"></p>
+                  <p id="media-help" class="hint">En fazla 50 MB. JPEG, PNG, WebP, GIF, MP4 veya WebM.</p>
+                </div>
+
+                <div id="gallery-field" class="field">
+                  <span id="gallery-label" class="field-label">Görseller (2–4)</span>
+                  <ol id="gallery-list" class="gallery-list"></ol>
+                  <span class="file-button">
+                    <input type="file" id="gallery" multiple aria-labelledby="gallery-label" aria-describedby="gallery-help gallery-error"
+                      accept="image/jpeg,image/png,image/webp,image/gif">
+                    <label for="gallery">Görsel ekle</label>
+                  </span>
+                  <p id="gallery-error" class="field-error"></p>
+                  <p id="gallery-help" class="hint">Her biri en fazla 50 MB. JPEG, PNG, WebP veya GIF. İlk görsel öne çıkar.</p>
+                </div>
+
+                <div id="number-field" class="field">
+                  <label for="number">Sayı</label>
+                  <input id="number" type="text" maxlength="12" autocomplete="off" placeholder="Örnek: 128" aria-describedby="number-error number-help">
+                  <p id="number-error" class="field-error"></p>
+                  <p id="number-help" class="hint">En çok 12 karakter. %95 ya da 1.250 gibi yazabilirsin.</p>
+                </div>
+
+                <div id="name-field" class="field">
+                  <label for="name">Kutlanan kişi ya da takım</label>
+                  <input id="name" type="text" maxlength="60" autocomplete="off" aria-describedby="name-error">
+                  <p id="name-error" class="field-error"></p>
+                </div>
+
+                <div class="field">
+                  <label for="title" id="title-label">Başlık</label>
+                  <textarea id="title" rows="2" maxlength="1000" aria-describedby="title-error title-help"></textarea>
+                  <p id="title-error" class="field-error"></p>
+                  <p id="title-help" class="hint"></p>
+                </div>
+
+                <div id="event-field" class="field-row">
+                  <div class="field">
+                    <label for="date">Tarih</label>
+                    <input id="date" type="date" aria-describedby="date-error">
+                    <p id="date-error" class="field-error"></p>
+                  </div>
+                  <div class="field">
+                    <label for="time">Saat <small>isteğe bağlı</small></label>
+                    <input id="time" type="time" aria-describedby="time-error">
+                    <p id="time-error" class="field-error"></p>
+                  </div>
+                  <div class="field wide">
+                    <label for="place">Yer <small>isteğe bağlı</small></label>
+                    <input id="place" type="text" maxlength="120" autocomplete="off" placeholder="Örnek: Spor salonu" aria-describedby="place-error">
+                    <p id="place-error" class="field-error"></p>
+                  </div>
+                </div>
+
+                <div id="target-field" class="field">
+                  <label for="target">Hangi tarih ve saate geri sayılsın?</label>
+                  <input id="target" type="datetime-local" aria-describedby="target-error target-help">
+                  <p id="target-error" class="field-error"></p>
+                  <p id="target-help" class="hint">Süre dolunca ekranda “Başladı” yazar.</p>
+                </div>
+
+                <fieldset id="program-field" class="field">
+                  <legend>Program satırları (en çok 8)</legend>
+                  <ol id="program-list" class="program-list"></ol>
+                  <button type="button" id="program-add">Satır ekle</button>
+                  <p id="program-error" class="field-error"></p>
                 </fieldset>
+
+                <div id="body-field" class="field">
+                  <label for="body">Açıklama <small>isteğe bağlı</small></label>
+                  <textarea id="body" rows="4" maxlength="3000"></textarea>
+                </div>
               </div>
+
               <div class="step" hidden>
                 <h2 tabindex="-1">Görünüm</h2>
-                <div class="colors">
-                  <label for="bg">Zemin<input type="color" id="bg"></label>
-                  <label for="accent">Vurgu<input type="color" id="accent"></label>
-                  <label for="text">Yazı<input type="color" id="text"></label>
+                <fieldset class="field">
+                  <legend>Hazır renkler</legend>
+                  <div id="presets" class="presets"></div>
+                </fieldset>
+                <fieldset class="field">
+                  <legend>Kendi renklerin</legend>
+                  <div class="colors">
+                    <label for="bg">Zemin<input type="color" id="bg"></label>
+                    <label for="accent">Vurgu<input type="color" id="accent"></label>
+                    <label for="text">Yazı<input type="color" id="text"></label>
+                  </div>
+                </fieldset>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="align">Yerleşim</label>
+                    <select id="align"><option value="sol">Sol</option><option value="orta">Orta</option><option value="sag">Sağ</option></select>
+                  </div>
+                  <div class="field">
+                    <label for="textPos">Yazı konumu</label>
+                    <select id="textPos"><option value="ust">Üstte</option><option value="alt">Altta</option></select>
+                  </div>
                 </div>
-                <label for="radius">Köşe <output id="radius-value" for="radius"></output></label>
-                <input type="range" id="radius" min="0" max="48">
-                <label for="align">Yerleşim</label>
-                <select id="align"><option value="sol">Sol</option><option value="orta">Orta</option><option value="sag">Sağ</option></select>
-                <label for="textPos">Yazı konumu</label>
-                <select id="textPos"><option value="ust">Üstte</option><option value="alt">Altta</option></select>
-                <label for="title">Başlık</label>
-                <textarea id="title" rows="3" maxlength="1000" placeholder="Alt satıra geçmek için Enter'a bas"></textarea>
-                <label for="body">Açıklama</label>
-                <textarea id="body" rows="6" maxlength="3000"></textarea>
-              </div>
-              <div class="step" hidden>
-                <h2 tabindex="-1">Süre ve Sıra</h2>
-                <div id="duration-field">
-                  <label for="duration">Süre (saniye)</label>
-                  <input id="duration" type="number" min="3" max="600" step="1" required>
+                <div class="field">
+                  <label for="radius">Köşe yuvarlaklığı <output id="radius-value" for="radius"></output></label>
+                  <input type="range" id="radius" min="0" max="48">
                 </div>
-                <p id="video-duration" class="hint" hidden>Videonun süresi kadar gösterilir.</p>
-                <label for="after">Hangi slayttan sonra gelsin?</label>
-                <select id="after"></select>
               </div>
+
               <div class="step" hidden>
-                <h2 tabindex="-1">Yayınla</h2>
+                <h2 tabindex="-1">Süre, Sıra ve Tarih</h2>
+                <div class="field">
+                  <div id="duration-field">
+                    <label for="duration">Ekranda kaç saniye kalsın?</label>
+                    <input id="duration" type="number" min="3" max="600" step="1" required aria-describedby="duration-error">
+                    <p id="duration-error" class="field-error"></p>
+                  </div>
+                  <p id="video-duration" class="note" hidden>Videonun süresi kadar gösterilir.</p>
+                </div>
+                <div class="field">
+                  <label for="after">Hangi slayttan sonra gelsin?</label>
+                  <select id="after" aria-describedby="after-error"></select>
+                  <p id="after-error" class="field-error"></p>
+                </div>
+                <fieldset class="field">
+                  <legend>Ne zaman başlasın?</legend>
+                  <div class="choices">
+                    <label><input type="radio" name="start" value="now" checked><span>Hemen</span></label>
+                    <label><input type="radio" name="start" value="date"><span>Tarih seç</span></label>
+                  </div>
+                  <div id="starts-field" class="choice-detail" hidden>
+                    <label for="starts">Başlangıç tarihi ve saati</label>
+                    <input id="starts" type="datetime-local" aria-describedby="starts-error">
+                    <p id="starts-error" class="field-error"></p>
+                  </div>
+                </fieldset>
+                <fieldset class="field">
+                  <legend>Ne zaman kalksın?</legend>
+                  <div class="choices">
+                    <label><input type="radio" name="end" value="never" checked><span>Süresiz</span></label>
+                    <label><input type="radio" name="end" value="date"><span>Tarih seç</span></label>
+                  </div>
+                  <div id="ends-field" class="choice-detail" hidden>
+                    <label for="ends">Bitiş tarihi ve saati</label>
+                    <input id="ends" type="datetime-local" aria-describedby="ends-error">
+                    <p id="ends-error" class="field-error"></p>
+                  </div>
+                </fieldset>
+              </div>
+
+              <div class="step" hidden>
+                <h2 tabindex="-1">Kontrol et ve yayınla</h2>
                 <dl id="summary"></dl>
               </div>
+
               <p id="wizard-status" class="status" role="status"></p>
               <div class="wizard-actions">
                 <button type="button" id="back">Geri</button>
                 <button type="submit" id="next" class="primary">İleri</button>
               </div>
             </form>
-            <aside class="card preview-card" aria-labelledby="preview-title">
+            <aside class="preview-card" aria-labelledby="preview-title">
               <h2 id="preview-title">Canlı önizleme</h2>
               <div id="preview" class="preview"></div>
+              <div aria-live="polite">
+                <p id="preview-note" class="hint"></p>
+                <p id="past-note" class="note"></p>
+                <p id="size-note" class="note"></p>
+              </div>
             </aside>
+          </div>
+        </section>
+
+        <section id="breaking" aria-labelledby="breaking-title" hidden>
+          <h1 id="breaking-title" tabindex="-1">Son Dakika</h1>
+          <div id="breaking-body" class="breaking-layout">
+            <div id="live-card" class="live-card">
+              <p class="live-state"><span id="live-badge" class="badge"></span> <span id="live-until"></span></p>
+              <p id="live-text" class="live-text"></p>
+              <button type="button" id="breaking-remove" class="danger">Kaldır</button>
+            </div>
+            <form id="breaking-form" class="card" novalidate>
+              <div class="field">
+                <div class="label-line">
+                  <label for="breaking-text">Duyuru yazısı</label>
+                  <span id="breaking-count" class="counter">0 / 240</span>
+                </div>
+                <textarea id="breaking-text" rows="3" maxlength="240" aria-describedby="breaking-error breaking-count"
+                  placeholder="Örnek: Bugün 5. ders konferans salonunda yapılacak."></textarea>
+                <p id="breaking-error" class="field-error"></p>
+              </div>
+              <fieldset class="field">
+                <legend>Ne zaman bitsin?</legend>
+                <div id="breaking-ends" class="choices">
+                  <label id="keep-choice" hidden><input type="radio" name="breaking-end" value="keep"><span id="keep-label"></span></label>
+                  <label><input type="radio" name="breaking-end" value="30"><span>30 dakika</span></label>
+                  <label><input type="radio" name="breaking-end" value="60" checked><span>1 saat</span></label>
+                  <label id="school-choice"><input type="radio" name="breaking-end" value="school"><span>Okul sonu (17:00)</span></label>
+                  <label><input type="radio" name="breaking-end" value="never"><span>Kapatana kadar</span></label>
+                </div>
+                <p id="end-error" class="field-error"></p>
+              </fieldset>
+              <button type="submit" id="breaking-save" class="primary">Yayınla</button>
+              <p class="hint">Ekranda yaklaşık 1 dakika içinde görünür.</p>
+            </form>
+            <div class="band-card">
+              <h2 id="band-title">Ekranda böyle görünecek</h2>
+              <div id="band-preview" class="preview" role="img" aria-labelledby="band-title">
+                <div class="band-stage">
+                  <div class="band-slide"><span>Slaytlar burada dönmeye devam eder</span></div>
+                  <div class="band"><b>SON DAKİKA</b><span id="band-text"></span></div>
+                </div>
+              </div>
+              <p id="band-note" class="hint" hidden>Bu yazı şeride sığmıyor, ekranda kayarak gösterilir.</p>
+            </div>
           </div>
         </section>
 
         <section id="history" aria-labelledby="history-title" hidden>
           <h1 id="history-title" tabindex="-1">Geçmiş</h1>
-          <p id="history-empty" class="hint" hidden>Henüz işlem kaydı yok.</p>
+          <p id="history-empty" class="empty" hidden>Henüz işlem kaydı yok.</p>
           <div class="table-wrap">
             <table>
               <thead><tr><th scope="col">Saat</th><th scope="col">İşlem</th><th scope="col">Ayrıntı</th></tr></thead>
@@ -118,6 +314,15 @@
         </section>
       </main>
     </div>
+
+    <dialog id="screen-dialog" aria-labelledby="screen-title">
+      <div class="dialog-head">
+        <h2 id="screen-title">Ekran önizlemesi</h2>
+        <button type="button" id="close-screen">Kapat</button>
+      </div>
+      <div id="screen-frame" class="screen-frame"></div>
+      <p class="hint">Bu bir önizleme. Okuldaki TV şu an başka bir slaytta olabilir.</p>
+    </dialog>
   </div>
 </body>
 </html>
