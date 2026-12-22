@@ -114,6 +114,7 @@ textarea { resize: vertical; }
 .login-brand b { font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em; margin-right: .2rem; }
 .login h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: 0; color: var(--hint); margin-bottom: 1.6rem; }
 .login label { display: block; margin-bottom: .4rem; }
+.login input + label { margin-top: 1rem; }
 .login button { width: 100%; margin-top: 1rem; }
 
 /* Çerçeve */

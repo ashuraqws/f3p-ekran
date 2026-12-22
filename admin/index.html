@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>F3P Panel</title>
-  <link rel="stylesheet" href="./admin.css?v=10">
-  <script type="module" src="./admin.js?v=10"></script>
+  <link rel="stylesheet" href="./admin.css?v=11">
+  <script type="module" src="./admin.js?v=11"></script>
 </head>
 <body>
   <main id="login" class="login">
@@ -13,6 +13,8 @@
     <form id="login-form" class="card">
       <p class="login-brand"><b>F3P</b> Model Uçak</p>
       <h1>Okul Ekranı Paneli</h1>
+      <label for="username">Kullanıcı adı</label>
+      <input id="username" type="text" autocomplete="username" autocapitalize="words" spellcheck="false" maxlength="40" aria-describedby="login-status" required>
       <label for="password">Şifre</label>
       <input id="password" type="password" autocomplete="off" aria-describedby="login-status" required>
       <button type="submit" class="primary" id="login-button" disabled>Giriş</button>

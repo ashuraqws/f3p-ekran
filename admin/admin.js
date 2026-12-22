@@ -136,9 +136,17 @@ async function openPanel() {
   await navigate('slides');
 }
 
+// Ortak şifrenin yanında yalnız bu adlar kabul edilir. Asıl koruma şifredir.
+const USERNAMES = ['kayra', 'poyraz', 'muhammed'];
+
 $('login-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!supabase || $('login-button').disabled) return;
+  if (!USERNAMES.includes($('username').value.trim().toLocaleLowerCase('tr'))) {
+    status('login-status', 'Bu kullanıcı adıyla giriş yapılamaz.', true);
+    $('username').focus();
+    return;
+  }
   $('login-button').disabled = true;
   status('login-status', 'Giriş yapılıyor…');
   try {
@@ -169,7 +177,7 @@ $('logout').addEventListener('click', async () => {
   await operate('panel-status', 'Çıkış yapılıyor…', async () => {
     dataOf(await supabase.auth.signOut({ scope: 'local' }), 'Çıkış yapılamadı. Tekrar dene.');
     showLogin();
-    $('password').focus();
+    $('username').focus();
   });
 });
 

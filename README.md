@@ -36,7 +36,7 @@ Slaytların süresi ve sırası kontrol panelinden ayarlanır. YKS sınav tarihi
 
 **https://ashuraqws.github.io/f3p-ekran/admin/**
 
-Panele yalnız ortak şifreyle giriş yapılır. Slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir ve özel slaytları düzenleyip silebilirsin.
+Panele izin verilen kullanıcı adı ve ortak şifreyle giriş yapılır. Slaytların sırasını değiştirebilir, görsel, video veya medyasız duyuru yayınlayabilir ve özel slaytları düzenleyip silebilirsin.
 
 - 11 şablon var: Kutu, Bant, Tam ekran, Yan yana, Galeri, Duyuru, Etkinlik, Geri sayım, Büyük sayı, Kutlama, Program.
 - Slayta başlangıç ve bitiş tarihi verilebilir; zamanı gelince kendiliğinden başlar ve kalkar.
